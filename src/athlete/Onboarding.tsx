@@ -13,7 +13,7 @@ export function Onboarding({ suggestedName }: { suggestedName: string }) {
   const { busy, run } = useAction()
   const linked = route.startsWith('join-') ? route.slice(5) : ''
   const [name, setName] = useState(me.name || suggestedName)
-  const [role, setRole] = useState<'train' | 'coach' | undefined>(linked ? 'train' : undefined)
+  const [role, setRole] = useState<'train' | 'solo' | 'coach' | undefined>(linked ? 'train' : undefined)
   const [code, setCode] = useState(linked)
   const [coach, setCoach] = useState('')
   const [info, setInfo] = useState<AthleteInfo>({ daysPerWeek: 3, minutes: 45, ...me.info })
@@ -31,13 +31,14 @@ export function Onboarding({ suggestedName }: { suggestedName: string }) {
   const begin = () => run(async () => {
     if (!name.trim()) throw new Error('Please enter your name.')
     if (role === 'coach') { await api.askToCoach(me, name); await reloadMe(); return }
-    setCoach(cleanCode(code) && !me.coaching && !me.askedCoach ? (await api.findCoach(code)).name || 'Your coach' : '')
+    setCoach(role === 'train' && cleanCode(code) && !me.coaching && !me.askedCoach ? (await api.findCoach(code)).name || 'Your coach' : '')
     move('experience')
   })
   const finish = () => run(async () => {
     await api.saveProfile(me, name, { ...info, askedDetails: true }, health.items.length || health.notes ? health : null)
     if (coach) await api.askCoach(code, name, share.recovery, share.health)
-    go('today'); await reloadMe()
+    // Someone on their own goes straight to getting a program.
+    go(role === 'solo' && !me.coaching && !me.askedCoach ? 'plan-new' : 'today'); await reloadMe()
   })
   const next = () => (step === 'start' ? begin() : last ? finish() : move(steps[at + 1]))
 
@@ -45,15 +46,16 @@ export function Onboarding({ suggestedName }: { suggestedName: string }) {
     start: ['Welcome', '', <>
       <Field label="What is your name?"><input autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></Field>
       {!linked && <div className="stack" role="radiogroup" aria-label="How will you use the app?">
-        <Pick one on={role === 'train'} onClick={() => setRole('train')} title="I'm here to train" />
-        <Pick one on={role === 'coach'} onClick={() => setRole('coach')} title="I'm a coach" /></div>}
-      {role === 'train' && !me.coaching && !me.askedCoach && <Field label="Your coach's code" hint="Often their first name. No code? Leave this empty and add it later."><input autoCapitalize="characters" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} /></Field>}</>],
+        <Pick one on={role === 'train'} onClick={() => setRole('train')} title="I have a coach" sub="You will need their code" />
+        <Pick one on={role === 'solo'} onClick={() => setRole('solo')} title="I'm training on my own" sub="Get a program made for you, or build your own" />
+        {!me.isCoach && !me.isOwner && <Pick one on={role === 'coach'} onClick={() => setRole('coach')} title="I'm a coach" />}</div>}
+      {role === 'train' && !me.coaching && !me.askedCoach && <Field label="Your coach's code" hint="Often their first name. Don't have it yet? Leave this empty and add it later."><input autoCapitalize="characters" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} /></Field>}</>],
     experience: ['How much strength training have you done?', '', <ExperienceField info={info} set={set} />],
     goals: ['What do you want most?', 'Pick one or more.', <GoalsField info={info} set={set} />],
     schedule: ['When can you train?', '', <ScheduleFields info={info} set={set} />],
     equipment: ['Where will you train?', '', <EquipmentQuick info={info} set={set} />],
     details: ['A Few Details About You', '', <><WhoSees coach={coach} /><Basics info={info} set={set} /><FoodFields info={info} set={set} /></>],
-    health: ['Anything we should know about your health?', 'Optional and private. Your coach sees it only if you share it. If you are unsure about exercising, ask your doctor first.', <HealthFields health={health} set={setHealth} />],
+    health: ['Anything we should know about your health?', role === 'solo' ? 'Private. We use it to leave out exercises that are not right for you. If you are unsure about exercising, ask your doctor first.' : 'Optional and private. Your coach sees it only if you share it. If you are unsure about exercising, ask your doctor first.', <HealthFields health={health} set={setHealth} />],
     coach: [`Train with ${coach}`, '', <Sharing coach={coach} {...share} onChange={(recovery, h) => setShare({ recovery, health: h })} />],
   }
   const [title, text, fields] = body[step]

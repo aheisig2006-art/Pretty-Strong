@@ -18,6 +18,10 @@ const ATHLETE_TABS = [['today', 'Today'], ['training', 'Training'], ['progress',
 const COACH_TABS = [['athletes', 'Athletes'], ['programs', 'Programs'], ['settings', 'Settings']]
 const COACH_SCREENS = ['athletes', 'athlete', 'programs', 'program', 'settings', 'edit']
 
+const SIDE = 'pretty-strong-side'
+/** A coach who also trains comes back to whichever side they used last. */
+const lastSide = () => { try { return localStorage.getItem(SIDE) } catch { return null } }
+
 /** The signed-in app: loads who this is, then shows the coach or athlete side. */
 export function Shell({ store, suggestedName, signOut }: { store: Store; suggestedName: string; signOut: () => void | Promise<void> }) {
   const api = useMemo(() => createApi(store), [store])
@@ -45,7 +49,7 @@ export function Shell({ store, suggestedName, signOut }: { store: Store; suggest
   const canCoach = me.isCoach || me.isOwner
   const screen = route.split('-')[0]
   // Notices belong to both sides, so a coach stays on the coach side while reading them.
-  const coaching = canCoach && (COACH_SCREENS.includes(screen) || !route || screen === 'join' || screen === 'notices')
+  const coaching = canCoach && (COACH_SCREENS.includes(screen) || (!route && lastSide() !== 'train') || screen === 'join' || (screen === 'notices' && lastSide() !== 'train'))
   const leave = async () => { try { await turnOffPush(api).catch(() => {}); await signOut() } catch (e) { say(message(e)) } }
   const state = { api, me, reloadMe, say, signOut: leave, today }
 
@@ -55,6 +59,7 @@ export function Shell({ store, suggestedName, signOut }: { store: Store; suggest
 function Screens({ route, screen, coaching, canCoach, online, pending, toast, suggestedName }: { route: string; screen: string; coaching: boolean; canCoach: boolean; online: boolean; pending: number; toast: string; suggestedName: string }) {
   const { me } = useApp()
   const settled = coaching || me.onboarded
+  useEffect(() => { if (screen && screen !== 'join' && screen !== 'notices') try { localStorage.setItem(SIDE, coaching ? 'coach' : 'train') } catch { /* storage blocked: coaches start on the coach side */ } }, [screen, coaching])
   const { list, unread } = useNotices(settled)
   const header = <header className="top"><div className="in"><span className="row grow"><Mark size={22} /><Wordmark /></span>
       {!online ? <span className="small">Offline. Still saving.</span> : pending > 0 && <span className="small">Saving…</span>}
@@ -62,7 +67,7 @@ function Screens({ route, screen, coaching, canCoach, online, pending, toast, su
       {settled && <Bell unread={unread} />}</div></header>
   if (!settled) return <>{header}<Onboarding suggestedName={suggestedName} />{toast && <div className="toast" role="status">{toast}</div>}</>
   const tabs = coaching ? COACH_TABS : ATHLETE_TABS
-  const current = { athlete: 'athletes', edit: 'athletes', program: 'programs', workout: 'today', view: 'training', join: tabs[0][0], '': tabs[0][0] }[screen] ?? screen
+  const current = { athlete: 'athletes', edit: 'athletes', program: 'programs', workout: 'today', view: 'training', plan: 'training', change: 'training', join: tabs[0][0], '': tabs[0][0] }[screen] ?? screen
   const full = screen === 'workout'
   return (
     <>

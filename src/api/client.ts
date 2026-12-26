@@ -198,10 +198,13 @@ export function createApi(store: Store) {
       return rows.sort((a, b) => a.name.localeCompare(b.name))
     },
     async athlete(id: string): Promise<AthleteDetail | null> {
-      const link = await store.get(`coaching/${id}`).catch(() => null)
+      const found = await store.get(`coaching/${id}`).catch(() => null)
+      // Someone training on their own plans for themselves, and can see everything about themselves.
+      const alone = id === me && !found
+      const link: Data | null = alone ? { shareHealth: true, shareRecovery: true, extraRest: 0, adjustMode: 'athlete' } : id === me ? null : found
       if (!link) return null
       const [u, programs, notes, health, checkins, cycle] = await Promise.all([
-        store.get(`users/${id}`), store.list(`users/${id}/programs`), store.get(`coachNotes/${me}/athletes/${id}`),
+        store.get(`users/${id}`), store.list(`users/${id}/programs`), alone ? null : store.get(`coachNotes/${me}/athletes/${id}`),
         link.shareHealth ? store.get(`users/${id}/private/health`) : null, link.shareRecovery ? this.checkins(id) : [], store.get(`users/${id}/shared/cycle`).catch(() => null),
       ])
       return {

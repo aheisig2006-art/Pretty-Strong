@@ -76,7 +76,7 @@ export function WorkoutScreen({ workout: w, all }: { workout: FullWorkout; all: 
         <p>{planText(p)}. Stop at about <b>{p.rir} RIR</b>. Rest {restText(p.rest)}.</p>
         <div className="row wrap"><button className="btn small" onClick={() => setHelp('how')}>How to do it</button><button className="btn small" onClick={() => setHelp('rir')}>What's RIR?</button></div>
       </div>
-      {p.notes && <p className="note"><b>{me.coaching?.coachName ?? 'Coach'}:</b> {p.notes}</p>}
+      {p.notes && <p className="note"><b>{me.coaching?.coachName ?? 'Note'}:</b> {p.notes}</p>}
 
       {warm.length > 0 && !wasDone && <section className="stack tight"><h3>Warm-Up Sets</h3><div className="card" style={{ padding: 0 }}>{warm.map((s, i) => {
         const on = !!logged('warmup', i + 1)
@@ -155,11 +155,12 @@ function Note({ text, onSave, onClose }: { text: string; onSave: (t: string) => 
 
 const REASONS: [string, string, boolean][] = [['Pain', 'It hurts', true], ['Dizzy or unwell', 'I feel dizzy or unwell', true], ['Too hard today', 'It is too hard today', false], ['Equipment not available', 'The equipment is not available', false], ['Out of time', 'I am out of time', false], ['Other', 'Another reason', false]]
 function CannotDo({ onPick, onClose, onEnd, onNext }: { onPick: (reason: string, message: boolean) => void; onClose: () => void; onEnd: () => void; onNext: () => void }) {
+  const { me } = useApp()
   const [warn, setWarn] = useState('')
   if (warn) return <Sheet title="Stopping is the right call" onClose={onNext}>
     <p className="note stop">{warn === 'Pain' ? 'Do not push through sharp or unusual pain. Skip anything else that brings it on.' : 'Sit or lie down until it passes, and end the workout for today. If you have chest pain, faint, or it does not pass, get medical help. In an emergency call 911.'}</p>
     <button className="btn main big full" onClick={onEnd}>End the workout</button>{warn === 'Pain' && <button className="btn full" onClick={onNext}>Go to an exercise that does not hurt</button>}</Sheet>
-  return <Sheet title="What's getting in the way?" onClose={onClose}><p className="soft">The sets you have left will be marked as not done. Your coach will see the reason.</p>
+  return <Sheet title="What's getting in the way?" onClose={onClose}><p className="soft">The sets you have left will be marked as not done.{me.coaching ? ' Your coach will see the reason.' : ''}</p>
     <div className="stack">{REASONS.map(([r, t, m]) => <Pick key={r} one on={false} title={t} onClick={() => { onPick(r, m); if (m) setWarn(r) }} />)}</div></Sheet>
 }
 

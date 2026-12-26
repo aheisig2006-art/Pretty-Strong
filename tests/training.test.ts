@@ -161,3 +161,13 @@ describe('weekly volume', () => {
     expect(t).toContain('Chest 2/6'); expect(t).toContain('100 lb x 8 @3 RIR'); expect(t).not.toContain('private')
   })
 })
+
+describe('plans people make for themselves', () => {
+  it('never go below 2 RIR and speak to the reader', () => {
+    for (const experience of ['none', 'some', 'beginner', 'intermediate', 'advanced'] as const) {
+      const p = plan({ experience, equipment: ['barbell', 'dumbbell', 'machine', 'cable'], daysPerWeek: 3, goals: ['strength'] }, { self: true, health: { items: [{ key: 'pots', kind: 'diagnosed' }, { key: 'joint', kind: 'symptom' }], notes: '' } })
+      expect(Math.min(...p.weeks.map(w => w.rir))).toBeGreaterThanOrEqual(2)
+      expect(p.summary.join(' ')).not.toMatch(/\b(they|their)\b/i)
+    }
+  })
+})

@@ -9,7 +9,7 @@ import { generatePlan } from '../src/training/generate'
 import type { SetLog } from '../src/training/types'
 
 const TODAY = '2026-01-05'
-const NAMES = ['owner', 'coach1', 'coach2', 'ann', 'bo', 'cy', 'eve'] as const
+const NAMES = ['owner', 'coach1', 'coach2', 'ann', 'bo', 'cy', 'eve', 'solo'] as const
 type Who = (typeof NAMES)[number]
 let env: RulesTestEnvironment
 const S = {} as Record<Who, Store>, A = {} as Record<Who, Api>
@@ -239,5 +239,52 @@ describe('training', () => {
     await A.owner.removeCoach('coach2')
     await denied(S.coach2.get('users/bo')); await denied(S.coach2.get('users/bo/private/health'))
     await expect(A.eve.findCoach('julie')).rejects.toThrow(/did not work/)
+  })
+})
+
+describe('training without a coach', () => {
+  const mine = (id: string) => `users/solo/workouts/${id}`
+  let plan1: typeof program
+
+  it('someone on their own can make, start and change their own plan, and nobody else can', async () => {
+    await A.solo.saveProfile(await A.solo.me(), 'solo', { age: 60 }, { items: [{ key: 'joint', kind: 'symptom' }], notes: 'knee' })
+    const me = (await A.solo.athlete('solo'))!
+    expect(me.health?.notes).toBe('knee'); expect(me.programs).toEqual([])
+    plan1 = { ...program, id: newId() }
+    await A.solo.saveProgram('solo', plan1)
+    await A.solo.assign('solo', plan1, TODAY, TODAY)
+    const [w] = await workouts('solo', 'solo')
+    await A.solo.updateWorkout('solo', w.id, 'Mine', '', w.date, w.prescription)
+    expect((await S.solo.get(mine(w.id)))?.title).toBe('Mine')
+    for (const who of ['coach1', 'owner', 'ann'] as const) {
+      await denied(A[who].saveProgram('solo', plan1))
+      await denied(S[who].get(`users/solo/programs/${plan1.id}`))
+      await denied(up(who, mine(w.id), { title: 'x' }))
+    }
+    await denied(set('solo', 'users/ann/programs/x', { status: 'draft' }))
+  })
+  it('finished work cannot be rewritten or removed', async () => {
+    const [w] = (await workouts('solo', 'solo')).sort((a, b) => a.date.localeCompare(b.date))
+    await up('solo', mine(w.id), { status: 'in_progress', startedAt: TODAY })
+    await up('solo', mine(w.id), { status: 'done', finishedAt: TODAY })
+    await denied(up('solo', mine(w.id), { prescription: [] }))
+    await denied(S.solo.commit([{ type: 'delete', path: mine(w.id) }]))
+  })
+  it('adding a coach hands the plan over, keeps history, and ending it hands the plan back', async () => {
+    await A.solo.askCoach('ALAINA', 'solo', false, false)
+    await A.solo.saveProgram('solo', plan1) // still theirs while the coach has not answered
+    await A.coach1.acceptAthlete('solo')
+    await denied(A.solo.saveProgram('solo', plan1))
+    await denied(A.solo.assign('solo', plan1, TODAY, TODAY))
+    expect(await A.solo.athlete('solo')).toBeNull()
+    const seen = (await A.coach1.athlete('solo'))!
+    expect(seen.health).toBeNull(); expect(seen.programs.map(p => p.id)).toEqual([plan1.id])
+    await A.coach1.assign('solo', { ...program, id: newId() }, TODAY, TODAY)
+    const list = (await workouts('solo', 'solo')) as (FullWorkout & { coachId?: string })[]
+    expect(list.filter(w => w.status === 'done')).toHaveLength(1)
+    expect(list.filter(w => w.status === 'scheduled').every(w => w.coachId === 'coach1')).toBe(true)
+    await A.solo.endCoaching()
+    await A.solo.saveProgram('solo', { ...program, id: newId() })
+    await denied(A.coach1.saveProgram('solo', plan1))
   })
 })

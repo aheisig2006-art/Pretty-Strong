@@ -55,7 +55,7 @@ export function DetailsCard() {
   const { busy, run } = useAction()
   const [open, setOpen] = useState(false), [info, setInfo] = useState(me.info)
   const save = (i: AthleteInfo) => run(async () => { await api.saveInfo(me, { ...i, askedDetails: true }); await reloadMe() })
-  return <div className="card stack"><h2>A Few Details</h2><p>Height, weight and how you eat. It helps {me.coaching?.coachName ?? 'a coach'} plan for you.</p>
+  return <div className="card stack"><h2>A Few Details</h2><p>Height, weight and how you eat. {me.coaching ? `It helps ${me.coaching.coachName} plan for you.` : 'Handy to have in one place.'}</p>
     <div className="row"><button className="btn" disabled={busy} onClick={() => save(me.info)}>No thanks</button><button className="btn main grow" onClick={() => setOpen(true)}>Add them</button></div>
     {open && <Sheet title="A Few Details" onClose={() => setOpen(false)}><WhoSees coach={me.coaching?.coachName} /><Basics info={info} set={p => setInfo(i => ({ ...i, ...p }))} /><FoodFields info={info} set={p => setInfo(i => ({ ...i, ...p }))} />
       <button className="btn main big full" disabled={busy} onClick={() => save(info)}>Save</button></Sheet>}</div>

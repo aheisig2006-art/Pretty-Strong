@@ -23,6 +23,12 @@ service cloud.firestore {
       return isCoach() && exists(/databases/$(database)/documents/coaching/$(athlete)) && link(athlete).coachId == me();
     }
 
+    // Someone with no coach is in charge of their own training. This ends the moment a coach accepts them.
+    function solo(uid) {
+      return signedIn() && uid == me() && !exists(/databases/$(database)/documents/coaching/$(uid));
+    }
+    function plans(uid) { return coaches(uid) || solo(uid); }
+
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // Owner status is only ever set by hand in the Firebase console. The owner approves coaches who ask.
@@ -155,20 +161,20 @@ service cloud.firestore {
         allow create, delete: if signedIn() && uid == me();
       }
 
-      // The coach's plans. The athlete sees the workouts, not drafts.
+      // Plans are made by the coach, or by the person themselves if they have none. With a coach, drafts stay hidden.
       match /programs/{id} {
-        allow read, create, update, delete: if coaches(uid);
+        allow read, create, update, delete: if plans(uid);
         allow get: if signedIn() && uid == me() && resource.data.status != 'draft';
       }
 
       match /workouts/{id} {
         allow read: if signedIn() && (uid == me() || coaches(uid));
 
-        // The coach decides what is planned, until the athlete starts it.
-        allow create: if coaches(uid) && request.resource.data.status == 'scheduled'
+        // Whoever is in charge decides what is planned, until it is started.
+        allow create: if plans(uid) && request.resource.data.status == 'scheduled'
           && request.resource.data.logs.size() == 0 && request.resource.data.coachId == me();
-        allow delete: if coaches(uid) && resource.data.status == 'scheduled';
-        allow update: if (coaches(uid) && coachEdit()) || (signedIn() && uid == me() && athleteEdit(uid));
+        allow delete: if plans(uid) && resource.data.status == 'scheduled';
+        allow update: if (plans(uid) && coachEdit()) || (signedIn() && uid == me() && athleteEdit(uid));
 
         function coachEdit() {
           return (resource.data.status == 'scheduled' && request.resource.data.status == 'scheduled'

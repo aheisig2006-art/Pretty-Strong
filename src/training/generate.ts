@@ -20,6 +20,8 @@ export interface GenOptions {
   health?: Health | null
   avoid?: Avoid[]
   weeks?: number
+  /** Made by the person themselves, with no coach to look it over. */
+  self?: boolean
 }
 
 const SPLITS: Record<string, { title: string; slots: Pattern[] }> = {
@@ -118,7 +120,7 @@ function startWeight(e: Exercise, max: number, reps: number, rir: number) {
 
 const BENCH_FOR: Record<string, string> = { back_squat: 'squat', bench_press: 'bench', deadlift: 'deadlift', ohp: 'ohp' }
 
-export function generatePlan({ info, health, avoid = [], weeks }: GenOptions): Plan {
+export function generatePlan({ info, health, avoid = [], weeks, self }: GenOptions): Plan {
   const exp = info.experience ?? 'none'
   const goals = info.goals ?? []
   const equip = info.equipment ?? []
@@ -131,6 +133,8 @@ export function generatePlan({ info, health, avoid = [], weeks }: GenOptions): P
   const wantBalance = goals.includes('balance') || goals.includes('independence') || (info.age ?? 0) >= 65
   const wantMobility = goals.includes('mobility')
   const block = blockWeeks(exp, weeks ?? (isNew(exp) || exp === 'beginner' ? 6 : 5))
+    // With nobody watching their form, the hardest weeks stay a little easier.
+    .map(w => (self ? { ...w, rir: Math.max(2, w.rir) } : w))
   const baseSets = isNew(exp) ? 2 : 3
 
   const weekdays = info.weekdays && info.weekdays.length >= nDays ? [...info.weekdays].sort().slice(0, nDays) : DEFAULT_WEEKDAYS[nDays]
@@ -166,11 +170,11 @@ export function generatePlan({ info, health, avoid = [], weeks }: GenOptions): P
   summary.push(`${nDays} ${nDays === 1 ? 'day' : 'days'} a week, up to ${minutes} minutes each.`)
   if (isNew(exp)) summary.push('Two working sets per exercise to start, using simple exercises, so there is time to learn them well.')
   if (block.some(w => w.recovery)) summary.push('Effort builds for four weeks, then week 5 is lighter so fatigue can drop.')
-  else summary.push('No lighter week is planned. Newer lifters rarely need one on a schedule; add one if they look worn down.')
+  else summary.push(self ? 'No lighter week is planned, because newer lifters rarely need one. If you have a rough day, the check-in can make that workout easier.' : 'No lighter week is planned. Newer lifters rarely need one on a schedule; add one if they look worn down.')
   if (wantBalance && !avoidAll.includes('standing')) summary.push('Balance practice is included at the start of each day.')
-  if (h.seated) summary.push('Dizziness or POTS was shared, so the plan uses seated and supported exercises, avoids overhead work and adds a minute of rest. Check that they are cleared by their doctor to exercise.')
-  else if (h.moreRest) summary.push('A minute of extra rest was added because of the health information they shared.')
-  if (h.joints) summary.push('An injury, joint problem or restriction was shared. Read the details and check each exercise before you assign this.')
+  if (h.seated) summary.push(self ? 'Because of the dizziness or POTS you told us about, this uses seated and supported exercises, avoids overhead work and adds a minute of rest.' : 'Dizziness or POTS was shared, so the plan uses seated and supported exercises, avoids overhead work and adds a minute of rest. Check that they are cleared by their doctor to exercise.')
+  else if (h.moreRest) summary.push(`A minute of extra rest was added because of the health information ${self ? 'you' : 'they'} shared.`)
+  if (h.joints) summary.push(self ? (avoid.length ? 'Exercises that load the areas you picked were left out. If anything still hurts, skip it and swap it for something else.' : 'Nothing was left out, because you said nothing bothers you. If an exercise hurts, skip it and swap it for something else.') : 'An injury, joint problem or restriction was shared. Read the details and check each exercise before you assign this.')
   return { days, weeks: block, autoProgress: true, summary }
 }
 

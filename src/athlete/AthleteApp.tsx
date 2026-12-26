@@ -10,6 +10,7 @@ import { ProgressView } from '../ui/Progress'
 import { CheckIn } from './CheckIn'
 import { WorkoutScreen } from './WorkoutScreen'
 import { Profile, JoinCoach } from './Profile'
+import { ProgramEditor, WorkoutEditor } from '../coach/ProgramEditor'
 import { CycleCard, CycleOffer, PhaseLine } from './Cycle'
 import { DetailsCard } from './fields'
 
@@ -19,9 +20,11 @@ export function AthleteApp({ route }: { route: string }) {
   if (route === 'profile') return <Profile />
   if (!list) return <Wait error={error} />
   const cut = route.indexOf('-'), screen = cut < 0 ? route : route.slice(0, cut), id = cut < 0 ? '' : route.slice(cut + 1)
+  if (screen === 'plan') return <ProgramEditor key={route} athleteId={me.id} programId={id} />
+  if (screen === 'change') return <WorkoutEditor key={route} athleteId={me.id} workoutId={id} />
   if (screen === 'workout' || screen === 'view') {
     const w = list.find(x => x.id === id)
-    if (!w) return <Page back={['today', 'Today']}><p className="card">Your coach has changed this workout. Go back to Today to see the latest.</p></Page>
+    if (!w) return <Page back={['today', 'Today']}><p className="card">This workout was changed or replaced. Go back to Today to see the latest.</p></Page>
     return screen === 'workout' ? <WorkoutScreen key={id} workout={w} all={list} /> : <WorkoutDetail w={w} />
   }
   if (screen === 'training') return <Training list={list} />
@@ -50,15 +53,15 @@ function Today({ list }: { list: FullWorkout[] }) {
       <div className="stack tight"><p className="soft">{open ? 'In progress' : "Today's Workout"}{now.weeks ? `, week ${now.week} of ${now.weeks}` : ''}</p><h1>{now.title}</h1>
         <p className="soft">{plural(now.prescription.length, 'exercise')}, about {minutes(now, extra)} minutes</p></div>
       <PhaseLine />
-      {now.notes && <p>{me.coaching?.coachName ?? 'Coach'}: {now.notes}</p>}
+      {now.notes && <p>{me.coaching?.coachName ?? 'Note'}: {now.notes}</p>}
       <button className="btn main big full" onClick={() => (open || now.suggestionStatus ? go('workout-' + now.id) : setChecking(now))}>{open ? 'Resume Workout' : 'Start Workout'}</button>
       {now.suggestionStatus === 'pending' && <p className="soft">You asked for a lighter day. {me.coaching?.coachName} has not answered yet.</p>}
       {now.suggestionStatus === 'used' && now.suggestion && <p className="soft">Lighter day: {describeChange(now.suggestion).join(', ')}.</p>}
     </div>
       : doneToday ? <div className="card stack"><h2>Done for Today</h2><p>{doneToday.title} is finished. Nice work.</p><button className="btn" onClick={() => go('view-' + doneToday.id)}>See results</button></div>
-      : list.length ? <div className="card stack tight"><h2>No Workout Today</h2><p className="soft">{next ? `Next up: ${next.title} on ${day(next.date, true)}.` : 'Nothing else is planned yet. Your coach can add more.'}</p></div>
+      : list.length ? <div className="card stack tight"><h2>No Workout Today</h2><p className="soft">{next ? `Next up: ${next.title} on ${day(next.date, true)}.` : `Nothing else is planned yet.${me.coaching ? ' Your coach can add more.' : ''}`}</p>{!next && !me.coaching && <button className="btn main big full" onClick={() => go('plan-new')}>Make My Next Program</button>}</div>
       : me.coaching ? <div className="card stack tight"><h2>Your Program Is on Its Way</h2><p>{me.coaching.coachName} can now see your goals and will send your first workout here.</p></div>
-      : <JoinCoach />}
+      : me.askedCoach ? <JoinCoach /> : <GetStarted />}
     {!now && <PhaseLine />}
     {!me.cycle && (me.info.age ?? 0) < 56 ? <CycleOffer /> : needsDetails(me.info) && <DetailsCard />}
 
@@ -72,16 +75,40 @@ function Today({ list }: { list: FullWorkout[] }) {
   </Page>
 }
 
+/** For anyone without a coach: a program made for them, their own, or a coach after all. */
+function GetStarted() {
+  const [coach, setCoach] = useState(false)
+  if (coach) return <><JoinCoach /><button className="btn plain" onClick={() => setCoach(false)}>I don't have a coach</button></>
+  return <div className="card today stack"><h2>Get Your Program</h2><p>We can make one from your answers, or you can build it yourself.</p>
+    <button className="btn main big full" onClick={() => go('plan-new')}>Make One for Me</button>
+    <button className="btn full" onClick={() => go('plan-own')}>I'll Build My Own</button>
+    <button className="btn plain" onClick={() => setCoach(true)}>I have a coach</button></div>
+}
+
+/** Someone without a coach looks after their own program here. */
+function MyProgram() {
+  const { api, me } = useApp()
+  const { data, error } = useLoad(() => api.athlete(me.id), [api, me.id])
+  if (!data) return error ? <p className="note stop">{error}</p> : null
+  const active = data.programs.find(p => p.status === 'active'), drafts = data.programs.filter(p => p.status === 'draft')
+  return <Section title="My Program"><div className="card stack">{active ? <><div><h3>{active.name}</h3><p className="soft">{plural(active.plan.days.length, 'day')} a week for {plural(active.plan.weeks.length, 'week')}</p></div>
+    <button className="btn full" onClick={() => go('plan-' + active.id)}>Change my program</button></> : <p>You don't have a program yet.</p>}
+    <button className="btn full" onClick={() => go('plan-new')}>{active ? 'Get a new one' : 'Make One for Me'}</button>
+    {!active && <button className="btn full" onClick={() => go('plan-own')}>I'll Build My Own</button>}</div>
+    {drafts.length > 0 && <div className="list">{drafts.map(p => <a key={p.id} href={'#plan-' + p.id}><span className="grow strong">{p.name}</span><span className="tag">Not started</span><span className="chev">›</span></a>)}</div>}</Section>
+}
+
 const STATUS = { scheduled: '', in_progress: 'In progress', done: 'Done', skipped: 'Skipped' }
 
 function Training({ list }: { list: FullWorkout[] }) {
-  const { today } = useApp()
+  const { me, today } = useApp()
   const [more, setMore] = useState(false)
   const upcoming = list.filter(w => (w.status === 'scheduled' && w.date >= today) || w.status === 'in_progress')
   const past = list.filter(w => w.status === 'done' || w.status === 'skipped' || (w.status === 'scheduled' && w.date < today)).reverse()
   const Row = ({ w }: { w: FullWorkout }) => <a href={'#view-' + w.id} onClick={() => window.scrollTo(0, 0)}><span className="grow"><span className="strong">{w.title}</span><br /><span className="soft">{day(w.date)}{w.weeks ? `, week ${w.week}` : ''}</span></span>
     <span className={'tag' + (w.status === 'done' ? ' good' : '')} hidden={w.status === 'scheduled' && w.date >= today}>{STATUS[w.status] || 'Missed'}</span><span className="chev">›</span></a>
   return <Page title="Training">
+    {!me.coaching && <MyProgram />}
     <Section title="Coming up">{upcoming.length ? <div className="list">{upcoming.slice(0, more ? 60 : 5).map(w => <Row key={w.id} w={w} />)}</div> : <p className="card">Nothing planned yet.</p>}
       {upcoming.length > 5 && <button className="btn plain" onClick={() => setMore(!more)}>{more ? 'Show fewer' : `Show all ${upcoming.length}`}</button>}</Section>
     <Section title="Past workouts">{past.length ? <div className="list">{past.slice(0, 40).map(w => <Row key={w.id} w={w} />)}</div> : <p className="card">Finished workouts will be kept here.</p>}</Section>
@@ -100,7 +127,7 @@ export function Results({ w }: { w: FullWorkout }) {
     <div className="stack">{w.prescription.map(p => {
       const sets = logs.filter(l => l.key === p.key && l.kind === 'work').sort((a, b) => a.setNo - b.setNo)
       return <div className="card stack tight" key={p.key}><h3>{p.name}</h3><p className="soft small">Planned: {planText(p)}{p.weight ? ` at ${p.weight} lb` : ''}, {p.rir} RIR</p>
-        {p.notes && <p className="small">Coach: {p.notes}</p>}
+        {p.notes && <p className="small">Note: {p.notes}</p>}
         {sets.map(s => <p key={s.setNo} className="num">{s.setNo}. {s.status === 'skipped' ? <span className="soft">Not done{s.reason ? `: ${s.reason.toLowerCase()}` : ''}</span> : <>{result(s, p.perSide)}{s.rir !== null && <span className="soft">, {s.rir} RIR</span>}{s.status === 'incomplete' && <span className="soft"> (below target)</span>}</>}</p>)}
         {w.exNotes?.[p.key] && <p className="note small">“{w.exNotes[p.key]}”</p>}</div>
     })}</div>
@@ -108,7 +135,7 @@ export function Results({ w }: { w: FullWorkout }) {
 }
 
 function WorkoutDetail({ w }: { w: FullWorkout }) {
-  const { api, today, say } = useApp()
+  const { api, me, today, say } = useApp()
   const [moving, setMoving] = useState(false)
   return <Page title={w.title} back={['training', 'Training']}>
     <p className="soft">{day(w.date, true)}</p>
@@ -116,7 +143,8 @@ function WorkoutDetail({ w }: { w: FullWorkout }) {
     <Results w={w} />
     {w.status === 'done' ? <button className="btn full" onClick={() => go('workout-' + w.id)}>Correct a result</button>
       : <div className="stack"><button className="btn main big full" onClick={() => go('workout-' + w.id)}>{w.status === 'in_progress' ? 'Resume Workout' : 'Do This Workout Now'}</button>
-        {w.status === 'scheduled' && <button className="btn full" onClick={() => setMoving(true)}>Move to another day</button>}</div>}
+        {w.status === 'scheduled' && <button className="btn full" onClick={() => setMoving(true)}>Move to another day</button>}
+        {w.status === 'scheduled' && !me.coaching && w.date >= today && <button className="btn full" onClick={() => go('change-' + w.id)}>Change this workout</button>}</div>}
     {moving && <Sheet title="Move to another day" onClose={() => setMoving(false)}><div className="list">{Array.from({ length: 10 }, (_, i) => addDays(today, i)).filter(d => d !== w.date).map(d =>
       <button key={d} onClick={() => { api.moveWorkout(w.id, d); setMoving(false); say(`Moved to ${day(d, true)}`) }}>{d === today ? 'Today' : day(d, true)}</button>)}</div></Sheet>}
   </Page>
