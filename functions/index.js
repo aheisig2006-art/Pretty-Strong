@@ -9,9 +9,9 @@ import { deliver, remind, wordsFor } from './push.js'
 initializeApp()
 const db = getFirestore()
 
-// Keeps costs down: one small copy of each at a time, short runs, no retries.
+// Same region as the database. Keeps costs down: one small copy of each at a time, short runs, no retries.
 // Nothing here ever creates a document, so no function can set off another one.
-setGlobalOptions({ region: 'us-central1', maxInstances: 1, memory: '256MiB', timeoutSeconds: 30 })
+setGlobalOptions({ region: 'us-west1', maxInstances: 1, memory: '256MiB', timeoutSeconds: 30 })
 
 /** Every notice in the app's bell also goes to the person's phone. */
 export const sendNotice = onDocumentCreated('users/{uid}/inbox/{id}', async event => {
