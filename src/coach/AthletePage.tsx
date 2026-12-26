@@ -4,7 +4,7 @@ import type { AthleteDetail } from '../api/types'
 import { describeChange } from '../training/readiness'
 import { EQUIPMENT } from '../training/library'
 import { CheckinList, Results } from '../athlete/AthleteApp'
-import { EXPERIENCE, GOALS, KIND, healthLabel } from '../athlete/fields'
+import { EXPERIENCE, goalLabel, KIND, healthLabel } from '../athlete/fields'
 import { ProgressView } from '../ui/Progress'
 import { Chips, Confirm, Page, Section, Sheet, Stepper, Tabs, WEEKDAYS, Wait, day, go, height, planText, plural, useAction, useApp, useLoad, useWorkouts } from '../ui/kit'
 
@@ -65,7 +65,7 @@ function About({ a, reload }: { a: AthleteDetail; reload: () => Promise<void> })
   const [notes, setNotes] = useState(a.notes), [ending, setEnding] = useState(false)
   const i = a.info
   const rows: [string, string][] = [
-    ['Experience', EXPERIENCE.find(e => e[0] === i.experience)?.[1] ?? ''], ['Goals', [...(i.goals ?? []).map(g => GOALS.find(x => x[0] === g)?.[1] ?? ''), i.otherGoal ?? ''].filter(Boolean).join(', ')],
+    ['Experience', EXPERIENCE.find(e => e[0] === i.experience)?.[1] ?? ''], ['Goals', [...(i.goals ?? []).map(goalLabel), i.otherGoal ?? ''].filter(Boolean).join(', ')],
     ['About', [i.age && `${i.age} years`, height(i.heightIn), i.bodyweight && `${i.bodyweight} lb`].filter(Boolean).join(', ')],
     ['Availability', i.daysPerWeek ? `${plural(i.daysPerWeek, 'day')} a week, ${i.minutes ?? 45} min${i.weekdays?.length ? `, prefers ${[...i.weekdays].sort().map(d => WEEKDAYS[d]).join(', ')}` : ''}` : ''],
     ['Equipment', i.equipment ? i.equipment.map(e => EQUIPMENT[e]).join(', ') || 'None' : ''], ['Likes and dislikes', i.preferences ?? ''],

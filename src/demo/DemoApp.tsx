@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Shell } from '../Shell'
 import { MemoryDb } from './memory'
-import { PEOPLE, SAM_CODE, seed } from './seed'
+import { COACH_CODE, PEOPLE, seed } from './seed'
 import { Wait } from '../ui/kit'
 import { localDay } from '../training/strength'
 
-const KEY = 'training-app-demo-1'
+const KEY = 'training-app-demo-2'
 
 /** A try-it version with made-up people. Changes stay in this browser. */
 export function DemoApp() {
@@ -28,7 +28,7 @@ export function DemoApp() {
     <div className="demo"><div className="in"><label htmlFor="who">Demo as</label>
       <select id="who" value={who} onChange={e => swap(e.target.value)}>{PEOPLE.map(p => <option key={p.id} value={p.id}>{p.role}: {p.name}</option>)}</select>
       <button className="btn small" onClick={() => { try { localStorage.removeItem(KEY) } catch { /* blocked */ } location.hash = ''; location.reload() }}>Start over</button></div>
-      {who === 'sam' && <div className="in small soft">Sam's invitation code is {SAM_CODE}</div>}</div>
+      {who === 'sam' && <div className="in small soft">The coach's code is {COACH_CODE}. After setup, switch to the coach to accept Sam.</div>}</div>
     <Shell key={who} store={store} suggestedName="" signOut={() => { throw new Error('This is a demo, so there is nothing to sign out of. Use the menu at the top to switch people.') }} />
   </>
 }

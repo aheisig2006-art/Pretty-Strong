@@ -1,24 +1,24 @@
 import { useState, type ReactNode } from 'react'
 import type { AthleteInfo, Health } from '../training/types'
-import { Confirm, Field, Page, Pick, RIR_HELP, Section, Sheet, go, height, useAction, useApp } from '../ui/kit'
+import { Confirm, Field, Page, Pick, RIR_HELP, Section, Sheet, height, useAction, useApp, useRoute, useWhileWaiting } from '../ui/kit'
 import { ColorChoice, Install } from '../ui/Options'
 import { getAlerts, setAlerts } from '../ui/timer'
-import { Basics, BenchmarkFields, EXPERIENCE, EquipmentFields, ExperienceField, GOALS, GoalsField, HealthFields, ScheduleFields, Sharing, healthLabel } from './fields'
+import { Basics, BenchmarkFields, EXPERIENCE, EquipmentFields, ExperienceField, GoalsField, goalLabel, HealthFields, ScheduleFields, Sharing, healthLabel } from './fields'
 
-/** Enter a code, see who it is from, then agree. */
+/** Enter the coach's code, see whose it is, then ask. The coach accepts on their side. */
 export function JoinCoach() {
   const { api, me, reloadMe } = useApp()
   const { busy, run } = useAction()
-  const [code, setCode] = useState(''), [from, setFrom] = useState(''), [share, setShare] = useState({ recovery: false, health: false })
-  const look = () => run(async () => {
-    const inv = await api.previewInvite(code)
-    if (inv.kind === 'coach') { await api.acceptInvite(code, me.name, false, false); await reloadMe(); go('athletes') } else setFrom(inv.from || 'Your coach')
-  })
-  return <div className="card stack"><h2>Connect with a coach</h2><p>Enter the code your coach gave you. You will see who it is from before you agree.</p>
-    <Field label="Invitation code"><input autoCapitalize="characters" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} /></Field>
-    <button className="btn main full" disabled={busy || code.trim().length < 10} onClick={look}>Continue</button>
+  const route = useRoute()
+  const [code, setCode] = useState(route.startsWith('join-') ? route.slice(5) : ''), [from, setFrom] = useState(''), [share, setShare] = useState({ recovery: false, health: false })
+  useWhileWaiting(reloadMe, !!me.askedCoach)
+  if (me.askedCoach) return <div className="card stack"><h2>Waiting for {me.askedCoach}</h2><p>{me.askedCoach} needs to accept you. Your workouts will show up here after that.</p>
+    <button className="btn" disabled={busy} onClick={() => run(async () => { await api.cancelAsk(); await reloadMe() }, 'Request cancelled')}>Cancel request</button></div>
+  return <div className="card stack"><h2>Join your coach</h2>
+    <Field label="Your coach's code" hint="Often their first name."><input autoCapitalize="characters" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} /></Field>
+    <button className="btn main full" disabled={busy || code.trim().length < 3} onClick={() => run(async () => setFrom((await api.findCoach(code)).name || 'Your coach'))}>Continue</button>
     {from && <Sheet title={`Train with ${from}`} onClose={() => setFrom('')}><Sharing coach={from} {...share} onChange={(recovery, health) => setShare({ recovery, health })} />
-      <button className="btn main big full" disabled={busy} onClick={() => run(async () => { await api.acceptInvite(code, me.name, share.recovery, share.health); setFrom(''); await reloadMe() }, `You are now training with ${from}`)}>Agree and connect</button></Sheet>}</div>
+      <button className="btn main big full" disabled={busy} onClick={() => run(async () => { await api.askCoach(code, me.name, share.recovery, share.health); setFrom(''); await reloadMe() }, `${from} has been asked`)}>Ask {from} to coach me</button></Sheet>}</div>
 }
 
 export function Profile() {
@@ -32,7 +32,7 @@ export function Profile() {
   const rows: [string, string, ReactNode][] = [
     ['About you', [me.info.age && `${me.info.age} years`, height(me.info.heightIn), me.info.bodyweight && `${me.info.bodyweight} lb`].filter(Boolean).join(', ') || 'Not filled in', <><Field label="Name"><input value={name} onChange={e => setName(e.target.value)} /></Field><Basics info={info} set={set} /></>],
     ['Experience', EXPERIENCE.find(e => e[0] === me.info.experience)?.[1] ?? 'Not chosen', <ExperienceField info={info} set={set} />],
-    ['Goals', (me.info.goals ?? []).map(g => GOALS.find(x => x[0] === g)?.[1]).join(', ') || 'Not chosen', <GoalsField info={info} set={set} />],
+    ['Goals', (me.info.goals ?? []).map(goalLabel).join(', ') || 'Not chosen', <GoalsField info={info} set={set} />],
     ['Schedule', `${me.info.daysPerWeek ?? 3} days a week, ${me.info.minutes ?? 45} minutes`, <ScheduleFields info={info} set={set} />],
     ['Equipment', me.info.equipment?.length ? `${me.info.equipment.length} types` : 'None', <EquipmentFields info={info} set={set} />],
     ['Known strength numbers', Object.keys(me.info.benchmarks ?? {}).length ? 'Added' : 'Not added', <BenchmarkFields info={info} set={set} />],
@@ -52,6 +52,6 @@ export function Profile() {
     <button className="btn full" onClick={signOut}>Sign out</button>
     {open && <Sheet title={open[0]} onClose={() => { setEdit(undefined); setInfo(me.info); setHealth(me.health ?? { items: [], notes: '' }); setName(me.name) }}>{open[2]}
       <button className="btn main big full" disabled={busy} onClick={async () => { if (await run(async () => { await api.saveProfile(me, name, info, edit === 'Health' ? health : null); await reloadMe() }, 'Saved')) setEdit(undefined) }}>Save</button></Sheet>}
-    {leaving && c && <Confirm title={`Stop training with ${c.coachName}?`} text={`${c.coachName} will lose access to everything right away. You keep your workouts and results. To reconnect you will need a new code.`} action="Stop training together" onClose={() => setLeaving(false)} onYes={() => run(async () => { await api.endCoaching(); await reloadMe() }, 'Your coach no longer has access')} />}
+    {leaving && c && <Confirm title={`Stop training with ${c.coachName}?`} text={`${c.coachName} will lose access to everything right away. You keep your workouts and results. To reconnect, ask again with their code.`} action="Stop training together" onClose={() => setLeaving(false)} onYes={() => run(async () => { await api.endCoaching(); await reloadMe() }, 'Your coach no longer has access')} />}
   </Page>
 }

@@ -24,49 +24,82 @@ beforeAll(async () => {
   await env.clearFirestore()
   for (const n of NAMES) { S[n] = await firestoreStore(env.authenticatedContext(n).firestore() as unknown as Firestore, n); A[n] = createApi(S[n]) }
   await env.withSecurityRulesDisabled(async c => { await c.firestore().doc('roles/owner').set({ owner: true, name: 'Owner' }) })
-  for (const c of ['coach1', 'coach2'] as const) await A[c].acceptInvite(await A.owner.createInvite('coach', '', 'Owner'), c, false, false)
-  for (const [c, a, share] of [['coach1', 'ann', false], ['coach2', 'bo', true]] as const) {
-    await A[a].acceptInvite(await A[c].createInvite('athlete', '', c), a, share, share)
+  for (const [c, code] of [['coach1', 'alaina'], ['coach2', 'julie']] as const) {
+    await A[c].askToCoach(await A[c].me(), c)
+    await A.owner.approveCoach({ id: c, name: c }, code)
+  }
+  for (const [c, a, code, share] of [['coach1', 'ann', 'ALAINA', false], ['coach2', 'bo', 'julie ', true]] as const) {
+    await A[a].askCoach(code, a, share, share)
+    await A[c].acceptAthlete(a)
     await A[a].saveProfile(await A[a].me(), a, { age: 40 }, { items: [{ key: 'pots', kind: 'diagnosed' }], notes: 'private' })
   }
 })
 afterAll(() => env?.cleanup())
 
 describe('roles and invitations', () => {
+  const ask = (who: Who, coachId: string, coachName: string, code: string) => set(who, `requests/${who}`, { coachId, coachName, athleteName: who, shareHealth: false, shareRecovery: false, code, createdAt: new Date() })
+  const link = (coachId: string, athlete: string, more = {}) => ({ coachId, coachName: coachId, athleteId: athlete, athleteName: athlete, shareHealth: false, shareRecovery: false, extraRest: 0, adjustMode: 'athlete', startedAt: new Date(), ...more })
+
   it('nobody can give themselves a role', async () => {
-    await denied(set('ann', 'roles/ann', { coach: true, name: 'x', code: 'NOTAREALCODE' }))
+    await denied(set('ann', 'roles/ann', { coach: true, name: 'x' }))
     await denied(set('ann', 'roles/ann', { owner: true }))
     await denied(up('coach1', 'roles/coach1', { owner: true }))
   })
-  it('only the owner invites or removes coaches, and only coaches invite athletes', async () => {
-    await denied(A.coach1.createInvite('coach', '', 'x'))
-    await denied(A.ann.createInvite('athlete', '', 'x'))
+  it('asking to coach gives nothing until the owner approves, and only the owner can', async () => {
+    await A.eve.askToCoach(await A.eve.me(), 'Eve')
+    expect(await A.eve.me()).toMatchObject({ isCoach: false, askedToCoach: true })
+    await denied(A.eve.requests()); await denied(A.eve.coachRequests())
+    await denied(A.coach1.approveCoach({ id: 'eve', name: 'Eve' }, 'EVE'))
+    await denied(set('coach1', 'codes/EVE', { coachId: 'eve', coachName: 'Eve' }))
+    await A.owner.declineCoach('eve')
+    await denied(set('owner', 'roles/eve', { coach: true, name: 'Eve' })) // no longer asking
     await denied(A.coach1.removeCoach('coach2'))
     await denied(A.coach1.coaches())
-    expect((await A.owner.coaches()).map(c => c.id).sort()).toEqual(['coach1', 'coach2'])
+    expect((await A.owner.coaches()).map(c => [c.id, c.code]).sort()).toEqual([['coach1', 'ALAINA'], ['coach2', 'JULIE']])
   })
-  it('an athlete invitation cannot be used to become a coach', async () => {
-    const code = await A.coach1.createInvite('athlete', '', 'c')
-    await denied(S.eve.commit([{ type: 'update', path: `invites/${code}`, data: { usedBy: 'eve' } }, { type: 'set', path: 'roles/eve', data: { coach: true, name: 'e', code } }]))
+  it('a code belongs to one coach, and only the owner hands them out', async () => {
+    await denied(set('coach2', 'codes/MINE', { coachId: 'coach2', coachName: 'coach2' }))
+    await denied(set('coach2', 'codes/ALAINA', { coachId: 'coach2', coachName: 'coach2' }))
+    await denied(up('coach2', 'codes/ALAINA', { coachName: 'x' }))
+    await denied(set('owner', 'codes/ALAINA', { coachId: 'coach2', coachName: 'coach2' }))
+    await expect(A.owner.setCode({ id: 'coach2', name: 'coach2' }, 'Alaina')).rejects.toThrow(/already uses/)
+    await denied(S.eve.list('codes'))
   })
-  it('works once, and cannot be listed by others', async () => {
-    const code = await A.coach1.createInvite('athlete', '', 'Coach One')
-    expect((await A.cy.previewInvite(code.toLowerCase())).from).toBe('Coach One')
-    await denied(S.eve.list('invites', [['from', '==', 'coach1']]))
-    await A.cy.acceptInvite(code, 'cy', false, false)
-    await expect(A.eve.acceptInvite(code, 'eve', false, false)).rejects.toThrow(/did not work/)
-    await denied(S.eve.commit([{ type: 'update', path: `invites/${code}`, data: { usedBy: 'eve' } }]))
+  it('knowing a code connects nobody until that coach accepts', async () => {
+    expect((await A.cy.findCoach(' alaina')).name).toBe('coach1')
+    await expect(A.cy.findCoach('NOBODY')).rejects.toThrow(/did not work/)
+    await A.cy.askCoach('Alaina', 'cy', false, false)
+    expect(await A.cy.me()).toMatchObject({ coaching: null, askedCoach: 'coach1' })
+    await denied(S.coach1.get('users/cy'))
+    expect(await A.coach1.requests()).toEqual([{ id: 'cy', name: 'cy' }])
+    expect(await A.coach2.requests()).toEqual([])
+    await denied(S.coach2.get('requests/cy')); await denied(A.coach2.acceptAthlete('cy'))
+    await denied(set('cy', 'coaching/cy', link('coach1', 'cy')))
+    await A.coach1.acceptAthlete('cy')
+    expect(await A.cy.me()).toMatchObject({ coaching: { coachName: 'coach1', shareHealth: false }, askedCoach: null })
+    await denied(ask('cy', 'coach2', 'coach2', 'JULIE')) // already has a coach
     await A.cy.endCoaching()
+    await denied(set('coach1', 'coaching/cy', link('coach1', 'cy'))) // the old yes cannot be used again
   })
-  it('an athlete cannot name a coach who did not invite them, and a coach cannot add themselves', async () => {
-    const code = await A.coach1.createInvite('athlete', '', 'c')
-    const link = { coachId: 'coach2', coachName: '', athleteId: 'eve', athleteName: '', shareHealth: false, shareRecovery: false, extraRest: 0, adjustMode: 'athlete', startedAt: '', code }
-    await denied(S.eve.commit([{ type: 'update', path: `invites/${code}`, data: { usedBy: 'eve' } }, { type: 'set', path: 'coaching/eve', data: link }]))
-    await denied(set('coach1', 'coaching/eve', { ...link, coachId: 'coach1' }))
+  it('a coach accepts exactly what was asked, and cannot add people who did not ask', async () => {
+    await denied(set('coach1', 'coaching/eve', link('coach1', 'eve')))
+    await ask('eve', 'coach1', 'coach1', 'ALAINA')
+    const accept = (more: object, use = true) => S.coach1.commit([{ type: 'set', path: 'coaching/eve', data: link('coach1', 'eve', more) }, ...(use ? [{ type: 'delete' as const, path: 'requests/eve' }] : [])])
+    await denied(accept({ shareHealth: true })); await denied(accept({}, false))
+    await A.coach1.declineAthlete('eve')
+    expect((await A.eve.me()).askedCoach).toBeNull()
+    await denied(ask('eve', 'coach2', 'coach2', 'ALAINA')) // the code is not that coach's
+    await denied(ask('eve', 'coach1', 'Someone famous', 'ALAINA'))
+  })
+  it('changing a code keeps athletes connected', async () => {
+    await A.owner.setCode({ id: 'coach2', name: 'coach2' }, 'jules')
+    await expect(A.eve.findCoach('julie')).rejects.toThrow(/did not work/)
+    expect((await A.bo.me()).coaching?.coachName).toBe('coach2')
+    await A.owner.setCode({ id: 'coach2', name: 'coach2' }, 'julie')
   })
   it('signed-out visitors see nothing', async () => {
     const out = await firestoreStore(env.unauthenticatedContext().firestore() as unknown as Firestore, 'ann')
-    for (const p of ['users/ann', 'coaching/ann', 'roles/owner', 'invites/ABCDEFGHJK']) await denied(out.get(p))
+    for (const p of ['users/ann', 'coaching/ann', 'roles/owner', 'codes/ALAINA', 'requests/ann']) await denied(out.get(p))
   })
 })
 
@@ -169,5 +202,6 @@ describe('training', () => {
     await S.coach2.get('users/bo')
     await A.owner.removeCoach('coach2')
     await denied(S.coach2.get('users/bo')); await denied(S.coach2.get('users/bo/private/health'))
+    await expect(A.eve.findCoach('julie')).rejects.toThrow(/did not work/)
   })
 })

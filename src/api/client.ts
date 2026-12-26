@@ -2,11 +2,9 @@ import type { AthleteInfo, Change, Color, Health, Prescribed, SetLog, Workout } 
 import type { Answers } from '../training/readiness'
 import { schedule } from '../training/generate'
 import { addDays } from '../training/strength'
-import type { AthleteDetail, AthleteRow, Checkin, CoachRow, Invite, Me, Program } from './types'
+import type { Asking, AthleteDetail, AthleteRow, Checkin, CoachRow, Me, Program } from './types'
 import { REMOVE, type Data, type Op, type Store } from './store'
 
-const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // no 0/O, 1/I/L
-const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => CODE_CHARS[b % CODE_CHARS.length]).join('')
 export const cleanCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '')
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('')
 
@@ -34,11 +32,12 @@ export function createApi(store: Store) {
   const wPath = (id: string, athlete = me) => `users/${athlete}/workouts/${id}`
   const asWorkouts = (d: Data[]) => (d as unknown as FullWorkout[]).sort((a, b) => a.date.localeCompare(b.date) || a.week - b.week)
 
-  async function openInvite(raw: string) {
+  const codesOf = async (coach: string) => (await store.list('codes', [['coachId', '==', coach]])).map(c => String(c.id))
+  const freeCode = async (raw: string) => {
     const code = cleanCode(raw)
-    const inv = code.length >= 10 ? await store.get(`invites/${code}`) : null
-    if (!inv || inv.usedBy || String(inv.expiresAt) < new Date().toISOString()) throw new Error('That code did not work. Check it, or ask for a new one.')
-    return { code, kind: inv.kind as Invite['kind'], from: String(inv.fromName), fromId: String(inv.from) }
+    if (code.length < 3 || code.length > 20) throw new Error('Use 3 to 20 letters or numbers.')
+    if (await store.get(`codes/${code}`)) throw new Error('Another coach already uses that code. Try a different one.')
+    return code
   }
 
   return {
@@ -47,11 +46,12 @@ export function createApi(store: Store) {
     onSaveError(f: (e: Error) => void) { failures.add(f); return () => { failures.delete(f) } },
 
     async me(): Promise<Me> {
-      const [u, role, link, health] = await Promise.all([store.get(`users/${me}`), store.get(`roles/${me}`), store.get(`coaching/${me}`), store.get(`users/${me}/private/health`)])
+      const [u, role, link, health, asked, coachAsk] = await Promise.all(['users/' + me, 'roles/' + me, 'coaching/' + me, `users/${me}/private/health`, 'requests/' + me, 'coachRequests/' + me].map(p => store.get(p)))
       return {
         id: me, name: String(u?.name ?? ''), isOwner: !!role?.owner, isCoach: !!role?.coach, onboarded: !!u?.onboarded, info: (u?.info ?? {}) as AthleteInfo,
         health: health ? { items: health.items, notes: health.notes } as Health : null,
         coaching: link ? { coachName: String(link.coachName), shareHealth: !!link.shareHealth, shareRecovery: !!link.shareRecovery, extraRest: Number(link.extraRest), adjustMode: link.adjustMode as 'athlete' | 'coach' } : null,
+        askedCoach: asked ? String(asked.coachName) : null, askedToCoach: !!coachAsk,
       }
     },
 
@@ -61,7 +61,10 @@ export function createApi(store: Store) {
       const ops: Op[] = [{ type: 'set', path: `users/${me}`, data: { name: n, onboarded, info: clean({ ...info, color: who.info.color }) } }]
       if (health) ops.push({ type: 'set', path: `users/${me}/private/health`, data: { ...clean(health) } })
       if (who.coaching) ops.push({ type: 'update', path: `coaching/${me}`, data: { athleteName: n } })
-      if (who.isCoach || who.isOwner) ops.push({ type: 'update', path: `roles/${me}`, data: { name: n } })
+      if (who.isCoach || who.isOwner) {
+        ops.push({ type: 'update', path: `roles/${me}`, data: { name: n } })
+        for (const c of await codesOf(me)) ops.push({ type: 'update', path: `codes/${c}`, data: { coachName: n } })
+      }
       await store.commit(ops)
     },
 
@@ -69,33 +72,33 @@ export function createApi(store: Store) {
       await store.commit([{ type: 'set', path: `users/${me}`, data: { name: who.name, onboarded: who.onboarded, info: clean({ ...who.info, color }) } }])
     },
 
-    // ---- invitations and consent
-    async createInvite(kind: Invite['kind'], label: string, fromName: string) {
-      const code = newCode()
-      const now = Date.now()
-      await store.commit([{ type: 'set', path: `invites/${code}`, data: { kind, label: label.trim().slice(0, 80), from: me, fromName, createdAt: new Date(now), expiresAt: new Date(now + 14 * 864e5), usedBy: null } }])
-      return code
+    // ---- joining a coach: the athlete asks with the coach's code, then the coach accepts
+    /** Shows whose code it is before anyone agrees to anything. */
+    async findCoach(raw: string) {
+      const code = cleanCode(raw)
+      const c = code.length >= 3 ? await store.get(`codes/${code}`) : null
+      if (!c) throw new Error('That code did not work. Check the spelling with your coach.')
+      return { code, id: String(c.coachId), name: String(c.coachName) }
     },
-    async invites(): Promise<Invite[]> {
-      const now = new Date().toISOString()
-      return (await store.list('invites', [['from', '==', me]])).filter(i => !i.usedBy && String(i.expiresAt) > now)
-        .map(i => ({ code: String(i.id), kind: i.kind as Invite['kind'], label: String(i.label), expiresAt: String(i.expiresAt) }))
-    },
-    cancelInvite: (code: string) => store.commit([{ type: 'delete', path: `invites/${code}` }]),
-    /** Shows who is asking before anyone agrees to anything. */
-    previewInvite: (code: string) => openInvite(code),
-    async acceptInvite(raw: string, myName: string, shareRecovery: boolean, shareHealth: boolean) {
-      const inv = await openInvite(raw)
-      const use: Op = { type: 'update', path: `invites/${inv.code}`, data: { usedBy: me } }
-      if (inv.kind === 'coach') {
-        const had = await store.get(`roles/${me}`)
-        await store.commit([use, { type: had ? 'update' : 'set', path: `roles/${me}`, data: { coach: true, name: myName, code: inv.code } }])
-        return inv
-      }
+    async askCoach(raw: string, myName: string, shareRecovery: boolean, shareHealth: boolean) {
       if (await store.get(`coaching/${me}`)) throw new Error('You already have a coach. Leave that coach first, then enter the new code.')
-      await store.commit([use, { type: 'set', path: `coaching/${me}`, data: { coachId: inv.fromId, coachName: inv.from, athleteId: me, athleteName: myName, shareHealth, shareRecovery, extraRest: 0, adjustMode: 'athlete', startedAt: new Date(), code: inv.code } }])
-      return inv
+      const c = await this.findCoach(raw)
+      await store.commit([{ type: 'set', path: `requests/${me}`, data: { coachId: c.id, coachName: c.name, athleteName: myName.trim().slice(0, 80), shareHealth, shareRecovery, code: c.code, createdAt: new Date() } }])
+      return c.name
     },
+    cancelAsk: () => store.commit([{ type: 'delete', path: `requests/${me}` }]),
+    myCode: async () => (await codesOf(me))[0] ?? null,
+    requests: async (): Promise<Asking[]> => (await store.list('requests', [['coachId', '==', me]])).map(r => ({ id: String(r.id), name: String(r.athleteName) })),
+    async acceptAthlete(id: string) {
+      const r = await store.get(`requests/${id}`)
+      if (!r) throw new Error('They cancelled their request.')
+      const { coachId, coachName, athleteName, shareHealth, shareRecovery } = r
+      await store.commit([
+        { type: 'set', path: `coaching/${id}`, data: { coachId, coachName, athleteId: id, athleteName, shareHealth, shareRecovery, extraRest: 0, adjustMode: 'athlete', startedAt: new Date() } },
+        { type: 'delete', path: `requests/${id}` },
+      ])
+    },
+    declineAthlete: (id: string) => store.commit([{ type: 'delete', path: `requests/${id}` }]),
     setSharing: (shareRecovery: boolean, shareHealth: boolean) => store.commit([{ type: 'update', path: `coaching/${me}`, data: { shareRecovery, shareHealth } }]),
     endCoaching: (athlete = me) => store.commit([{ type: 'delete', path: `coaching/${athlete}` }]),
 
@@ -184,9 +187,41 @@ export function createApi(store: Store) {
     decide: (athlete: string, id: string, approve: boolean, change: Change | null) =>
       store.commit([{ type: 'update', path: wPath(id, athlete), data: { suggestionStatus: approve ? 'used' : 'declined', ...(change ? { suggestion: change } : {}) } }]),
 
-    // ---- owner
-    coaches: async (): Promise<CoachRow[]> => (await store.list('roles')).filter(r => r.coach).map(r => ({ id: String(r.id), name: String(r.name ?? ''), isOwner: !!r.owner })),
-    removeCoach: (id: string) => store.commit([{ type: 'update', path: `roles/${id}`, data: { coach: false } }]),
+    // ---- owner: approves coaches and hands out their codes
+    askToCoach: (who: Me, name: string) => {
+      const n = name.trim().slice(0, 80)
+      if (!n) throw new Error('Please enter your name.')
+      return store.commit([
+        { type: 'set', path: `users/${me}`, data: { name: n, onboarded: who.onboarded, info: clean(who.info) } },
+        { type: 'set', path: `coachRequests/${me}`, data: { name: n, createdAt: new Date() } },
+      ])
+    },
+    cancelAskToCoach: () => store.commit([{ type: 'delete', path: `coachRequests/${me}` }]),
+    coachRequests: async (): Promise<Asking[]> => (await store.list('coachRequests')).map(r => ({ id: String(r.id), name: String(r.name) })),
+    async approveCoach(who: Asking, rawCode: string) {
+      const code = await freeCode(rawCode)
+      const had = (await store.list('roles')).some(r => r.id === who.id)
+      await store.commit([
+        had ? { type: 'update', path: `roles/${who.id}`, data: { coach: true } } : { type: 'set', path: `roles/${who.id}`, data: { coach: true, name: who.name } },
+        { type: 'set', path: `codes/${code}`, data: { coachId: who.id, coachName: who.name } },
+        { type: 'delete', path: `coachRequests/${who.id}` },
+      ])
+    },
+    declineCoach: (id: string) => store.commit([{ type: 'delete', path: `coachRequests/${id}` }]),
+    async coaches(): Promise<CoachRow[]> {
+      const [roles, codes] = await Promise.all([store.list('roles'), store.list('codes')])
+      return roles.filter(r => r.coach).map(r => ({ id: String(r.id), name: String(r.name ?? ''), isOwner: !!r.owner, code: String(codes.find(c => c.coachId === r.id)?.id ?? '') }))
+    },
+    /** Replaces a coach's code. Athletes who already joined are not affected. */
+    async setCode(coach: { id: string; name: string }, raw: string) {
+      const old = await codesOf(coach.id)
+      if (old.includes(cleanCode(raw))) return
+      const code = await freeCode(raw)
+      await store.commit([...old.map((c): Op => ({ type: 'delete', path: `codes/${c}` })), { type: 'set', path: `codes/${code}`, data: { coachId: coach.id, coachName: coach.name } }])
+    },
+    async removeCoach(id: string) {
+      await store.commit([{ type: 'update', path: `roles/${id}`, data: { coach: false } }, ...(await codesOf(id)).map((c): Op => ({ type: 'delete', path: `codes/${c}` }))])
+    },
   }
 }
 export type Api = ReturnType<typeof createApi>

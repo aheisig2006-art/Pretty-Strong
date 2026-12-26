@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import type { Invite, Program } from '../api/types'
-import { Confirm, Field, Page, Section, Sheet, Wait, day, go, plural, useAction, useApp, useLoad } from '../ui/kit'
+import { cleanCode } from '../api/client'
+import type { Asking, CoachRow, Program } from '../api/types'
+import { Confirm, Field, Page, Section, Sheet, Wait, day, go, plural, useAction, useApp, useLoad, useWhileWaiting } from '../ui/kit'
 import { ColorChoice, Install } from '../ui/Options'
 import { AthletePage } from './AthletePage'
 import { ProgramEditor, WorkoutEditor } from './ProgramEditor'
@@ -17,44 +18,55 @@ export function CoachApp({ route }: { route: string }) {
 
 function Athletes() {
   const { api, me, today } = useApp()
-  const { data, error } = useLoad(() => api.athletes(today), [api, today])
-  const invites = useLoad(() => api.invites(), [api])
-  const [inviting, setInviting] = useState(false)
-  if (!me.isCoach) return <Page title="Athletes"><p className="card">You manage this app but are not set up as a coach. You can invite coaches under Settings.</p></Page>
+  const { busy, run } = useAction()
+  const load = useLoad(async () => {
+    const [list, asking, coachesAsking] = await Promise.all([me.isCoach ? api.athletes(today) : [], me.isCoach ? api.requests() : [], me.isOwner ? api.coachRequests() : []])
+    return { list, asking, coachesAsking }
+  }, [api, today, me.isCoach, me.isOwner])
+  const [approving, setApproving] = useState<Asking>()
+  const { data, error, reload } = load
+  useWhileWaiting(reload)
   if (!data) return <Wait error={error} />
-  const waiting = invites.data?.filter(i => i.kind === 'athlete') ?? []
+  const { list, asking, coachesAsking } = data
   return <Page title="Athletes">
-    {data.length ? <div className="list">{data.map(a => <a key={a.id} href={`#athlete-${a.id}`} onClick={() => window.scrollTo(0, 0)}>
+    {coachesAsking.map(c => <div key={c.id} className="card today stack"><h2>{c.name} wants to be a coach</h2><p className="soft">Only accept people you know. They will see their own athletes, never yours.</p>
+      <div className="row"><button className="btn" disabled={busy} onClick={() => run(async () => { await api.declineCoach(c.id); await reload() }, 'Declined')}>Decline</button><button className="btn main grow" onClick={() => setApproving(c)}>Accept</button></div></div>)}
+    {asking.map(a => <div key={a.id} className="card today stack"><h2>{a.name} wants to train with you</h2><p className="soft">Only accept people you know.</p>
+      <div className="row"><button className="btn" disabled={busy} onClick={() => run(async () => { await api.declineAthlete(a.id); await reload() }, 'Declined')}>Decline</button>
+        <button className="btn main grow" disabled={busy} onClick={() => run(async () => { await api.acceptAthlete(a.id); await reload() }, `${a.name} is now your athlete`)}>Accept</button></div></div>)}
+    {list.length > 0 && <div className="list">{list.map(a => <a key={a.id} href={`#athlete-${a.id}`} onClick={() => window.scrollTo(0, 0)}>
       <span className="grow"><span className="strong" style={{ fontSize: 19 }}>{a.name}</span><br /><span className="soft">{a.next ? `Next workout ${a.next === today ? 'today' : day(a.next)}` : 'Nothing planned'}{a.lastDone && `. Last trained ${day(a.lastDone)}`}</span></span>
-      {a.pending > 0 ? <span className="tag warn">Needs an answer</span> : a.missed > 1 ? <span className="tag warn">{a.missed} missed</span> : !a.next && <span className="tag">Needs a plan</span>}<span className="chev">›</span></a>)}</div>
-      : <div className="card stack tight"><h2>Invite your first athlete</h2><p>They sign in, enter your code and agree to train with you. Then you can build their program here.</p></div>}
-    <button className="btn main big full" onClick={() => setInviting(true)}>Invite an athlete</button>
-    <OpenInvites list={waiting} reload={invites.reload} />
-    {inviting && <InviteSheet kind="athlete" onClose={() => { setInviting(false); void invites.reload() }} />}
+      {a.pending > 0 ? <span className="tag warn">Needs an answer</span> : a.missed > 1 ? <span className="tag warn">{a.missed} missed</span> : !a.next && <span className="tag">Needs a plan</span>}<span className="chev">›</span></a>)}</div>}
+    {me.isCoach ? <YourCode first={!list.length} /> : <p className="card">You manage this app but are not set up as a coach.</p>}
+    {approving && <CodeSheet title={`Make ${approving.name} a coach`} coach={approving} action="Accept" onClose={() => setApproving(undefined)} save={async code => { await api.approveCoach(approving, code); await reload() }} />}
   </Page>
 }
 
-function OpenInvites({ list, reload }: { list: Invite[]; reload: () => void }) {
-  const { api } = useApp()
-  const { run } = useAction()
-  if (!list.length) return null
-  return <Section title="Waiting to join"><div className="list">{list.map(i => <div key={i.code}><span className="grow"><span className="strong">{i.label || 'Someone new'}</span><br /><span className="soft">Code <b className="num">{i.code}</b>, works until {day(i.expiresAt)}</span></span>
-    <button className="btn small" onClick={() => run(async () => { await api.cancelInvite(i.code); reload() }, 'Invitation cancelled')}>Cancel</button></div>)}</div></Section>
+/** The one thing a coach hands out. It never runs out, and nobody gets in until the coach accepts them. */
+function YourCode({ first }: { first: boolean }) {
+  const { api, me, say } = useApp()
+  const { data: code, reload, error } = useLoad(() => api.myCode(), [api])
+  const [choosing, setChoosing] = useState(false)
+  if (error || code === undefined) return null
+  if (!code) return me.isOwner ? <><div className="card stack"><h2>Choose your code</h2><p>Athletes type it to find you. Your first name works well.</p><button className="btn main full" onClick={() => setChoosing(true)}>Choose my code</button></div>
+    {choosing && <CodeSheet title="Your code" coach={me} action="Use this code" onClose={() => setChoosing(false)} save={async c => { await api.setCode(me, c); await reload() }} />}</>
+    : <p className="card">You do not have a code yet. Ask the app's owner to give you one.</p>
+  const url = `${location.origin}${location.pathname}#join-${code}`
+  const text = `Train with me on Training and Coaching. Open this link and sign up: ${url} If it asks for a code, type ${code}.`
+  const send = async () => {
+    if (navigator.share) { try { await navigator.share({ text }) } catch { /* they closed the share menu */ } return }
+    try { await navigator.clipboard.writeText(text); say('Invitation copied. Paste it into a message.') } catch { say(`Tell them to type ${code}`) }
+  }
+  return <div className="card stack"><div><p className="soft">{first ? 'Add your first athlete. Give them your code:' : 'Your code'}</p><p className="code">{code}</p></div>
+    <button className="btn main big full" onClick={() => void send()}>Send an invitation</button>
+    <p className="soft">They sign up, and you accept them here. The same code works for everyone.</p></div>
 }
 
-function InviteSheet({ kind, onClose }: { kind: 'athlete' | 'coach'; onClose: () => void }) {
-  const { api, me, say } = useApp()
+function CodeSheet({ title, coach, action, save, onClose }: { title: string; coach: Asking; action: string; save: (code: string) => Promise<void>; onClose: () => void }) {
   const { busy, run } = useAction()
-  const [label, setLabel] = useState(''), [code, setCode] = useState('')
-  const link = `${location.origin}${location.pathname}#join-${code}`
-  const text = kind === 'athlete' ? `${me.name} invited you to train together. Open ${link} and create an account. If it asks for a code, enter ${code}. The code works once, for 14 days.` : `${me.name} invited you to coach on Training and Coaching. Open ${link} and create an account. If it asks for a code, enter ${code}. The code works once, for 14 days.`
-  return <Sheet title={kind === 'athlete' ? 'Invite an athlete' : 'Invite a coach'} onClose={onClose}>
-    {!code ? <><Field label="Their name" hint="Only you see this. It helps you remember who the code is for."><input value={label} onChange={e => setLabel(e.target.value)} /></Field>
-      <button className="btn main big full" disabled={busy} onClick={() => run(async () => setCode(await api.createInvite(kind, label, me.name)))}>Create code</button></>
-      : <><p>Send this message to {label || 'them'}:</p><p className="note" style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{text}</p>
-        <button className="btn main big full" onClick={() => navigator.clipboard.writeText(text).then(() => say('Message copied'), () => say('Press and hold the message to copy it'))}>Copy message</button>
-        {kind === 'coach' && <p className="soft">Coaches see only the athletes who accept their own invitations.</p>}</>}
-  </Sheet>
+  const [code, setCode] = useState(() => cleanCode(coach.name.split(' ')[0]))
+  return <Sheet title={title} onClose={onClose}><Field label="Code their athletes will type" hint="Letters and numbers only."><input autoCapitalize="characters" autoComplete="off" maxLength={20} value={code} onChange={e => setCode(cleanCode(e.target.value))} /></Field>
+    <button className="btn main big full" disabled={busy || code.length < 3} onClick={async () => { if (await run(() => save(code), 'Done')) onClose() }}>{action}</button></Sheet>
 }
 
 function Programs() {
@@ -80,22 +92,20 @@ function Programs() {
 function Settings() {
   const { api, me, reloadMe, signOut } = useApp()
   const { busy, run } = useAction()
-  const [name, setName] = useState(me.name), [inviting, setInviting] = useState(false), [removing, setRemoving] = useState<{ id: string; name: string }>()
+  const [name, setName] = useState(me.name), [removing, setRemoving] = useState<CoachRow>(), [coding, setCoding] = useState<CoachRow>()
   const coaches = useLoad(async () => (me.isOwner ? api.coaches() : []), [api, me.isOwner])
-  const invites = useLoad(() => api.invites(), [api])
   return <Page title="Settings">
-    <div className="card stack"><Field label="Your name" hint="Athletes see this when you invite them."><input value={name} onChange={e => setName(e.target.value)} /></Field>
+    <div className="card stack"><Field label="Your name" hint="Athletes see this."><input value={name} onChange={e => setName(e.target.value)} /></Field>
       <button className="btn" disabled={busy || !name.trim() || name === me.name} onClick={() => run(async () => { await api.saveProfile(me, name, me.info, null, me.onboarded); await reloadMe() }, 'Saved')}>Save name</button></div>
-    {me.isOwner && <>
-      <Section title="Coaches"><p className="soft">You manage who can coach. That does not let you see other coaches' athletes or anyone's health information.</p>
-        {coaches.error && <p className="note stop">{coaches.error}</p>}
-        <div className="list">{(coaches.data ?? []).map(c => <div key={c.id}><span className="grow strong">{c.name || 'Coach'}{c.id === me.id && ' (you)'}</span>{c.id !== me.id && <button className="btn small danger" onClick={() => setRemoving(c)}>Remove</button>}</div>)}</div>
-        <button className="btn main full" onClick={() => setInviting(true)}>Invite a coach</button></Section>
-      <OpenInvites list={invites.data?.filter(i => i.kind === 'coach') ?? []} reload={invites.reload} /></>}
+    {me.isOwner && <Section title="Coaches"><p className="soft">To add a coach, have them sign up and tap “I'm a coach”. You accept them on the Athletes page. Nobody sees another coach's athletes, including you.</p>
+      {coaches.error && <p className="note stop">{coaches.error}</p>}
+      <div className="list">{(coaches.data ?? []).map(c => <div key={c.id} style={{ flexWrap: 'wrap' }}><span className="most"><span className="strong">{c.name || 'Coach'}{c.id === me.id && ' (you)'}</span><br /><span className="soft">{c.code ? `Code ${c.code}` : 'No code yet'}</span></span>
+        <span className="row"><button className="btn small" onClick={() => setCoding(c)}>Change code</button>{c.id !== me.id && <button className="btn small danger" onClick={() => setRemoving(c)}>Remove</button>}</span></div>)}</div></Section>}
     <ColorChoice />
     <Install />
+    <button className="btn full" onClick={() => go('today')}>My own training</button>
     <button className="btn full" onClick={signOut}>Sign out</button>
-    {inviting && <InviteSheet kind="coach" onClose={() => { setInviting(false); void invites.reload() }} />}
+    {coding && <CodeSheet title={`Code for ${coding.name}`} coach={{ id: coding.id, name: coding.code || coding.name }} action="Save" onClose={() => setCoding(undefined)} save={async c => { await api.setCode(coding, c); await coaches.reload() }} />}
     {removing && <Confirm title={`Remove ${removing.name}?`} text="They will lose access to all of their athletes right away. The athletes keep their accounts, workouts and history." action="Remove coach" onClose={() => setRemoving(undefined)} onYes={() => run(async () => { await api.removeCoach(removing.id); await coaches.reload() }, 'Coach removed')} />}
   </Page>
 }

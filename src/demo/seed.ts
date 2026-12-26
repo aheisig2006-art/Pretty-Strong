@@ -13,7 +13,7 @@ export const PEOPLE = [
   { id: 'sam', name: 'Sam Park', role: 'New athlete', note: 'Just signed up, sees the setup steps' },
 ]
 const [COACH, JAMIE, PAT] = PEOPLE.map(p => p.id)
-export const SAM_CODE = 'DEMO12345A'
+export const COACH_CODE = 'MORGAN'
 
 export async function seed(db: MemoryDb) {
   const as = (uid: string) => createApi(db.store(uid))
@@ -21,27 +21,26 @@ export async function seed(db: MemoryDb) {
   const today = localDay(new Date())
   db.docs.set(`users/${COACH}`, { name: 'Morgan Lee', onboarded: false, info: {} })
   db.docs.set(`roles/${COACH}`, { owner: true, coach: true, name: 'Morgan Lee' })
+  db.docs.set(`codes/${COACH_CODE}`, { coachId: COACH, coachName: 'Morgan Lee' })
 
   const join = async (who: string, name: string, info: AthleteInfo, health: Health, shareHealth: boolean) => {
     const api = as(who)
-    await api.acceptInvite(await coach.createInvite('athlete', name, 'Morgan Lee'), name, true, shareHealth)
+    await api.askCoach(COACH_CODE, name, true, shareHealth)
+    await coach.acceptAthlete(who)
     await api.saveProfile(await api.me(), name, info, health)
   }
   const dow = new Date().getDay()
   const gym: Equip[] = ['barbell', 'dumbbell', 'bench', 'machine', 'cable', 'band']
   const jamie: AthleteInfo = {
-    age: 27, heightIn: 66, bodyweight: 152, experience: 'beginner', goals: ['strength', 'muscle', 'confidence'], daysPerWeek: 3, minutes: 60,
+    age: 27, heightIn: 66, bodyweight: 152, experience: 'beginner', goals: ['strength', 'muscle'], daysPerWeek: 3, minutes: 60,
     weekdays: [dow, (dow + 2) % 7, (dow + 4) % 7], equipment: gym, benchmarks: { squat: { weight: 115, reps: 8 }, bench: { weight: 75, reps: 8 }, deadlift: { weight: 145, reps: 6 } },
   }
   const pat: AthleteInfo = {
-    age: 68, heightIn: 64, bodyweight: 158, experience: 'some', goals: ['independence', 'balance', 'longevity'], daysPerWeek: 2, minutes: 45,
+    age: 68, heightIn: 64, bodyweight: 158, experience: 'some', goals: ['independence', 'general'], daysPerWeek: 2, minutes: 45,
     weekdays: [dow, (dow + 3) % 7], equipment: ['dumbbell', 'machine', 'cable', 'band'],
   }
   await join(JAMIE, 'Jamie Fox', jamie, { items: [], notes: '' }, false)
   await join(PAT, 'Pat Rivera', pat, { items: [{ key: 'joint_pain', kind: 'limitation' }], notes: 'Left knee aches on stairs.' }, true)
-  const code = await coach.createInvite('athlete', 'Sam Park', 'Morgan Lee')
-  db.docs.set(`invites/${SAM_CODE}`, db.docs.get(`invites/${code}`)!)
-  db.docs.delete(`invites/${code}`)
 
   await train(JAMIE, 'Strength foundations', jamie, 35, 0.97)
   await train(PAT, 'Strong and steady', pat, 21, 1, true)

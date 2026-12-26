@@ -33,6 +33,17 @@ export function useWorkouts(athlete: string) {
   return s
 }
 
+/** Checks again when the person comes back to the app, and every so often while they wait on this screen. */
+export function useWhileWaiting(check: () => unknown, on = true) {
+  useEffect(() => {
+    if (!on) return
+    const f = () => { if (!document.hidden) void check() }
+    const t = setInterval(f, 20000)
+    document.addEventListener('visibilitychange', f)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', f) }
+  }, [check, on])
+}
+
 export function message(e: unknown) {
   const code = (e as { code?: string })?.code ?? ''
   if (code.includes('permission-denied')) return 'You do not have access to do that.'

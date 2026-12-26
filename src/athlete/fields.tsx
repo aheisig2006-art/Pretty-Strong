@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { AthleteInfo, Equip, Experience, Goal, Health, HealthItem } from '../training/types'
 import { EQUIPMENT } from '../training/library'
 import { Chips, Field, Pick, WEEKDAYS } from '../ui/kit'
@@ -9,11 +10,12 @@ export const EXPERIENCE: [Experience, string, string][] = [
   ['intermediate', 'Intermediate lifter', 'Consistently followed structured programs'],
   ['advanced', 'Advanced lifter', 'Long experience with programming, progression and technique'],
 ]
+/** Five to choose from. The rest are only here to name goals picked before the list was shortened. */
 export const GOALS: [Goal, string][] = [
-  ['strength', 'Become stronger'], ['muscle', 'Build muscle'], ['physique', 'Improve physique or muscle definition'], ['general', 'Improve general fitness'],
-  ['independence', 'Maintain strength and independence'], ['longevity', 'Support healthy aging and longevity'], ['balance', 'Improve balance and stability'],
-  ['mobility', 'Improve mobility and flexibility'], ['athletic', 'Improve athletic performance'], ['bodyweight', 'Improve bodyweight strength'], ['confidence', 'Develop confidence in the gym'],
+  ['strength', 'Get stronger'], ['muscle', 'Build muscle'], ['general', 'Get fit and feel better'], ['independence', 'Stay strong and steady as I age'], ['athletic', 'Get better at a sport'],
 ]
+const OLDER: Partial<Record<Goal, string>> = { physique: 'Muscle definition', longevity: 'Healthy aging', balance: 'Balance', mobility: 'Mobility', bodyweight: 'Bodyweight strength', confidence: 'Confidence in the gym' }
+export const goalLabel = (g: Goal) => GOALS.find(x => x[0] === g)?.[1] ?? OLDER[g] ?? g
 export const BENCHMARKS: [string, string, boolean][] = [['squat', 'Squat', true], ['bench', 'Bench press', true], ['deadlift', 'Deadlift', true], ['ohp', 'Overhead press', true], ['pullup', 'Pull-ups', false], ['pushup', 'Push-ups', false], ['dip', 'Dips', false]]
 export const HEALTH: [string, string, HealthItem['kind'], string][] = [
   ['pots', 'POTS', 'diagnosed', 'Diagnosed by a doctor'], ['anemia', 'Low iron or anemia', 'diagnosed', 'Diagnosed by a doctor'],
@@ -27,10 +29,11 @@ export const healthLabel = (k: string) => HEALTH.find(h => h[0] === k)?.[1] ?? k
 type Set = (patch: Partial<AthleteInfo>) => void
 const num = (s: string) => { const n = parseInt(s.replace(/\D/g, ''), 10); return isFinite(n) ? n : undefined }
 
+export const AgeField = ({ info, set }: { info: AthleteInfo; set: Set }) => <Field label="Age (optional)"><input inputMode="numeric" value={info.age ?? ''} onChange={e => set({ age: num(e.target.value) })} /></Field>
 export function Basics({ info, set }: { info: AthleteInfo; set: Set }) {
   const ft = info.heightIn !== undefined ? Math.floor(info.heightIn / 12) : undefined, inch = info.heightIn !== undefined ? info.heightIn % 12 : undefined
   return <>
-    <Field label="Age (optional)"><input inputMode="numeric" value={info.age ?? ''} onChange={e => set({ age: num(e.target.value) })} /></Field>
+    <AgeField info={info} set={set} />
     <fieldset><legend>Height (optional)</legend><div className="two">
       <select aria-label="Feet" value={ft ?? ''} onChange={e => set({ heightIn: e.target.value ? +e.target.value * 12 + (inch ?? 0) : undefined })}><option value="">Feet</option>{[3, 4, 5, 6, 7].map(n => <option key={n} value={n}>{n} ft</option>)}</select>
       <select aria-label="Inches" disabled={ft === undefined} value={inch ?? ''} onChange={e => set({ heightIn: (ft ?? 5) * 12 + +e.target.value })}><option value="">Inches</option>{Array.from({ length: 12 }, (_, n) => <option key={n} value={n}>{n} in</option>)}</select>
@@ -43,13 +46,25 @@ export const ExperienceField = ({ info, set }: { info: AthleteInfo; set: Set }) 
 export function GoalsField({ info, set }: { info: AthleteInfo; set: Set }) {
   const g = info.goals ?? []
   return <div className="stack">{GOALS.map(([v, t]) => <Pick key={v} on={g.includes(v)} onClick={() => set({ goals: g.includes(v) ? g.filter(x => x !== v) : [...g, v] })} title={t} />)}
-    <Field label="Anything else? (optional)"><input value={info.otherGoal ?? ''} onChange={e => set({ otherGoal: e.target.value })} /></Field></div>
+    <Field label="Something else? (optional)"><input value={info.otherGoal ?? ''} onChange={e => set({ otherGoal: e.target.value })} /></Field></div>
 }
 export const ScheduleFields = ({ info, set }: { info: AthleteInfo; set: Set }) => <>
   <Chips label="How many days a week?" options={[1, 2, 3, 4, 5].map(n => [n, String(n)])} value={[info.daysPerWeek ?? 3]} onChange={([n]) => set({ daysPerWeek: n })} />
   <Chips label="How long can each workout be?" options={[20, 30, 45, 60, 90].map(n => [n, `${n} min`])} value={[info.minutes ?? 45]} onChange={([n]) => set({ minutes: n })} />
   <Chips many label="Which days suit you? (optional)" options={WEEKDAYS.map((d, i) => [i, d])} value={info.weekdays ?? []} onChange={v => set({ weekdays: v })} />
 </>
+const PLACES: [string, string, Equip[]][] = [
+  ['At a gym', 'Machines, dumbbells and barbells', Object.keys(EQUIPMENT) as Equip[]], ['At home with dumbbells', '', ['dumbbell']], ['At home with no equipment', '', []],
+]
+/** One tap for most people. The full list is there for anyone it does not fit. */
+export function EquipmentQuick({ info, set }: { info: AthleteInfo; set: Set }) {
+  const [own, setOwn] = useState(false)
+  const same = (e: Equip[]) => !own && info.equipment?.length === e.length && e.every(x => info.equipment!.includes(x))
+  return <div className="stack"><div className="stack" role="radiogroup" aria-label="Where will you train?">
+    {PLACES.map(([t, s, e]) => <Pick key={t} one on={same(e)} title={t} sub={s} onClick={() => { setOwn(false); set({ equipment: e }) }} />)}
+    <Pick one on={own} title="Something else" sub="Choose what you have" onClick={() => { setOwn(true); set({ equipment: info.equipment ?? [] }) }} /></div>
+    {own && <EquipmentFields info={info} set={set} />}</div>
+}
 export const EquipmentFields = ({ info, set }: { info: AthleteInfo; set: Set }) => {
   const e = info.equipment ?? [], all = Object.keys(EQUIPMENT) as Equip[]
   return <>
@@ -78,7 +93,7 @@ export function HealthFields({ health, set }: { health: Health; set: (h: Health)
   </>
 }
 export const Sharing = ({ coach, recovery, health, onChange }: { coach: string; recovery: boolean; health: boolean; onChange: (recovery: boolean, health: boolean) => void }) => <div className="stack">
-  <p>{coach} will see your workouts, results, goals and basic details. You choose the rest, and you can change it at any time.</p>
+  <p>{coach} will see your workouts, results, goals and basic details. You choose the rest, and can change it any time.</p>
   <Pick on={recovery} onClick={() => onChange(!recovery, health)} title="Share my check-ins" sub="Sleep, energy, soreness, stress and any symptoms you report before a workout" />
   <Pick on={health} onClick={() => onChange(recovery, !health)} title="Share my health information" sub="Conditions, symptoms and injuries, so your program can account for them" />
 </div>

@@ -6,6 +6,7 @@ import { localDay } from './training/strength'
 import { Ctx, Icon, Wait, go, message, useRoute } from './ui/kit'
 import { AthleteApp } from './athlete/AthleteApp'
 import { applyColor } from './ui/look'
+import { InstallPopup } from './ui/Options'
 import { Onboarding } from './athlete/Onboarding'
 import { CoachApp } from './coach/CoachApp'
 
@@ -37,25 +38,26 @@ export function Shell({ store, suggestedName, signOut }: { store: Store; suggest
   if (!me) return <Wait error={error} />
   const canCoach = me.isCoach || me.isOwner
   const screen = route.split('-')[0]
-  const coaching = canCoach && (COACH_SCREENS.includes(screen) || !route)
+  const coaching = canCoach && (COACH_SCREENS.includes(screen) || !route || screen === 'join')
   const leave = async () => { try { await signOut() } catch (e) { say(message(e)) } }
   const state = { api, me, reloadMe, say, signOut: leave, today }
 
   const header = <header className="top"><div className="in"><b className="grow">Training and Coaching</b>
       {!online ? <span className="small">Offline. Still saving.</span> : pending > 0 && <span className="small">Saving…</span>}
-      {canCoach && <button onClick={() => go(coaching ? 'today' : 'athletes')}>{coaching ? 'My training' : 'Coaching'}</button>}</div></header>
+      {canCoach && !coaching && <button onClick={() => go('athletes')}>Coaching</button>}</div></header>
   if (!coaching && !me.onboarded) return (
     <Ctx.Provider value={state}>{header}
       <Onboarding suggestedName={suggestedName} />{toast && <div className="toast" role="status">{toast}</div>}</Ctx.Provider>
   )
   const tabs = coaching ? COACH_TABS : ATHLETE_TABS
-  const current = { athlete: 'athletes', edit: 'athletes', program: 'programs', workout: 'today', view: 'training', '': tabs[0][0] }[screen] ?? screen
+  const current = { athlete: 'athletes', edit: 'athletes', program: 'programs', workout: 'today', view: 'training', join: tabs[0][0], '': tabs[0][0] }[screen] ?? screen
   const full = screen === 'workout'
   return (
     <Ctx.Provider value={state}>
       {header}
-      {coaching ? <CoachApp route={route || 'athletes'} /> : <AthleteApp route={route || 'today'} />}
+      {coaching ? <CoachApp route={!route || screen === 'join' ? 'athletes' : route} /> : <AthleteApp route={route || 'today'} />}
       {!full && <nav className="nav" aria-label="Main"><div className="in">{tabs.map(([id, text]) => <a key={id} href={'#' + id} onClick={() => window.scrollTo(0, 0)} aria-current={current === id ? 'page' : undefined}><Icon name={id} />{text}</a>)}</div></nav>}
+      {!full && <InstallPopup />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </Ctx.Provider>
   )

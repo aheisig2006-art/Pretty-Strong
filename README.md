@@ -30,7 +30,8 @@ Every push to `main` runs the tests, then publishes the site.
 
 ## Privacy rules worth knowing
 
-- An athlete is linked to a coach only by accepting that coach's invitation, and either side can end it.
+- Each coach has one reusable code, such as a first name. A code only lets an athlete ask. They are connected once that coach accepts, and either side can end it.
+- Someone who taps "I'm a coach" gets nothing until the app owner accepts them and gives them a code. Only the owner can create or change codes.
 - Health information and check-ins are hidden from the coach until the athlete shares them, and can be hidden again.
 - The app owner manages coaches and cannot read athlete data through the app. Anyone with access to the Firebase console can see the raw database, so keep that access to yourself.
 - The owner role is a document at `roles/{user id}` with `owner: true` and `coach: true`. It can only be set in the Firebase console.

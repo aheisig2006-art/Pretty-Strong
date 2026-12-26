@@ -17,3 +17,6 @@ export const installed = matchMedia('(display-mode: standalone)').matches || (na
 // iPads say they are Macs, but Macs have no touch screen.
 export const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Mac') && navigator.maxTouchPoints > 1)
 export const isAndroid = /Android/.test(navigator.userAgent)
+export const isBrave = 'brave' in navigator
+/** Android understands this address as "open the same page in Chrome". */
+export const chromeLink = () => `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end`

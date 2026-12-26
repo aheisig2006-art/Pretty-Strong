@@ -100,3 +100,6 @@ details summary { min-height: 44px; display: flex; align-items: center; font-wei
 @media (prefers-reduced-motion: no-preference) { .bar i { transition: width .3s linear; } }
 .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .swatches button { display: grid; justify-items: center; gap: 8px; min-height: 92px; padding: 12px 6px; border: 2px solid var(--line); border-radius: 14px; background: var(--card); font-weight: 650; }
 .swatches i { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: transparent; } .swatches button[aria-checked=true] { border-color: var(--accent-text); } .swatches button[aria-checked=true] i { color: #fff; }
+.how { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; } .how li { display: grid; grid-template-columns: 26px 52px 1fr; gap: 12px; align-items: center; } .how b { font-size: 20px; text-align: center; }
+.how i { width: 52px; height: 52px; border-radius: 14px; background: var(--raise); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--accent-text); }
+.code { font-size: 34px; font-weight: 800; letter-spacing: .06em; line-height: 1.1; overflow-wrap: anywhere; }

@@ -3,7 +3,6 @@ import { authMessage, db, leave, onUser, resetPassword, signInEmail, signInGoogl
 import { firestoreStore, type Store } from './api/store'
 import { Shell } from './Shell'
 import { Field, Wait } from './ui/kit'
-import { Install } from './ui/Options'
 import { installed, isApple } from './ui/install'
 
 export function LiveApp() {
@@ -41,7 +40,6 @@ function SignIn() {
         {mode === 'in' && <button type="button" className="btn plain" onClick={() => setMode('reset')}>I forgot my password</button>}
       </form>
       <button className="btn plain" onClick={() => { setNote(undefined); setMode(mode === 'in' ? 'up' : 'in') }}>{mode === 'in' ? 'New here? Create an account' : 'I already have an account'}</button>
-      <Install />
     </main>
   )
 }
