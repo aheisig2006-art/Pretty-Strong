@@ -28,7 +28,13 @@ export async function firestoreStore(db: Firestore, uid: string): Promise<Store>
   const put = (data: Data) => Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v === REMOVE ? f.deleteField() : v]))
   return {
     uid,
-    async get(path) { const d = await f.getDoc(f.doc(db, path)); return d.exists() ? read(d) : null },
+    async get(path) {
+      const ref = f.doc(db, path)
+      // With no signal, getDoc fails for anything known not to exist, such as the coach of someone without one.
+      // The saved copy remembers that, and still fails for what this device has never looked up.
+      const d = await f.getDoc(ref).catch(e => { if (e?.code === 'unavailable') return f.getDocFromCache(ref); throw e })
+      return d.exists() ? read(d) : null
+    },
     async list(path, where = []) {
       return (await f.getDocs(f.query(f.collection(db, path), ...where.map(w => f.where(...w))))).docs.map(read)
     },
