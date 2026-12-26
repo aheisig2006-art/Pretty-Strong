@@ -8,13 +8,14 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return
+  if (e.request.cache === 'no-store') return // the app asking whether there is a new version
   const hashed = url.pathname.includes('/assets/') // these names change whenever their contents do
   e.respondWith((async () => {
     const cache = await caches.open(CACHE)
     const saved = await cache.match(e.request, { ignoreSearch: true })
     if (hashed && saved) return saved
     try {
-      const fresh = await fetch(e.request)
+      const fresh = await (hashed ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' })) // never an old page the browser kept
       if (fresh.ok) await cache.put(e.request, fresh.clone())
       return fresh
     } catch (err) { if (saved) return saved; throw err }

@@ -8,6 +8,7 @@ import { AthleteApp } from './athlete/AthleteApp'
 import { applyColor } from './ui/look'
 import { Mark, Wordmark } from './ui/Logo'
 import { InstallPopup, PushPopup } from './ui/Options'
+import { UpdatePopup } from './ui/Update'
 import { turnOffPush, useKeepPush } from './ui/push'
 import { Bell, NoticesPage, useNotices } from './ui/Notices'
 import { Onboarding } from './athlete/Onboarding'
@@ -68,6 +69,7 @@ function Screens({ route, screen, coaching, canCoach, online, pending, toast, su
       {header}
       {screen === 'notices' ? <NoticesPage list={list} /> : coaching ? <CoachApp route={!route || screen === 'join' ? 'athletes' : route} /> : <AthleteApp route={route || 'today'} />}
       {!full && <nav className="nav" aria-label="Main"><div className="in">{tabs.map(([id, text]) => <a key={id} href={'#' + id} onClick={() => window.scrollTo(0, 0)} aria-current={current === id ? 'page' : undefined}><Icon name={id} />{text}</a>)}</div></nav>}
+      <UpdatePopup screen={screen} />
       {!full && <InstallPopup />}
       {!full && <PushPopup />}
       {toast && <div className="toast" role="status">{toast}</div>}
