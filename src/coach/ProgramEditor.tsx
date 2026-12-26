@@ -5,8 +5,9 @@ import type { AthleteInfo, Avoid, Equip, Pattern, Plan, Prescribed, ProgramDay }
 import { titleCase } from '../training/title'
 import { BY_ID, EQUIPMENT, LIBRARY, MUSCLES, substitutes, usable } from '../training/library'
 import { estimateMinutes, generatePlan, healthEffects, makeExercise, restFor, schedule } from '../training/generate'
+import { parseFile, parseProgram, type Imported } from '../training/importer'
 import { addDays, setsPerMuscle } from '../training/strength'
-import { Chips, Confirm, Field, Page, Pick, Section, Sheet, Stepper, Tabs, WEEKDAYS, Wait, day, go, planText, plural, rest, useAction, useApp, useLoad, useWorkouts } from '../ui/kit'
+import { Chips, Confirm, Field, Page, Pick, Section, Sheet, Stepper, Tabs, WEEKDAYS, Wait, day, go, message, planText, plural, rest, useAction, useApp, useLoad, useWorkouts } from '../ui/kit'
 
 const AVOID: [Avoid, string][] = [['overhead', 'Overhead'], ['knee', 'Deep knee bending'], ['back', 'Lower back loading'], ['shoulder', 'Shoulder strain'], ['wrist', 'Wrist pressure'], ['floor', 'Getting on the floor'], ['standing', 'Standing for long']]
 
@@ -21,7 +22,7 @@ export function ProgramEditor({ athleteId, programId }: { athleteId: string; pro
   const [assigning, setAssigning] = useState(false), [preview, setPreview] = useState(false), [removing, setRemoving] = useState(false)
 
   useEffect(() => {
-    if (!a || prog || programId === 'new') return
+    if (!a || prog || programId === 'new' || programId === 'upload') return
     if (programId === 'own') { setProg(blank(4, new Date(today + 'T12:00:00').getDay())); return }
     if (!programId.startsWith('copy-')) { setProg(a.programs.find(p => p.id === programId)); return }
     const [, from, owner] = programId.split('-')
@@ -36,9 +37,10 @@ export function ProgramEditor({ athleteId, programId }: { athleteId: string; pro
   if (a === null) return <Page back={self ? ['today', 'Today'] : ['athletes', 'Athletes']}><p className="card">{self ? 'Your coach plans your training now. Ask them if you want something changed.' : 'You are not coaching this athlete.'}</p></Page>
   if (!a) return <Wait error={error} />
   const ready = (plan: Plan, name: string) => { setProg({ id: newId(), name, status: 'draft', startDate: null, createdAt: new Date().toISOString(), plan }); setDirty(true); setPreview(self); window.scrollTo(0, 0) }
+  if (!prog && programId === 'upload') return <Upload a={a} self={self} onReady={ready} />
   if (!prog) return programId !== 'new' ? <Wait /> : self ? <CreateOwn a={a} onReady={ready} /> : <Create a={a} onReady={ready} />
   const assign = assigning && <Assign prog={prog} a={a} self={self} onClose={() => setAssigning(false)} onDone={() => { setDirty(false); go(self ? 'today' : home) }} today={today} />
-  if (preview) return <Preview prog={prog} onStart={() => setAssigning(true)} onChange={() => { setPreview(false); window.scrollTo(0, 0) }}>{assign}</Preview>
+  if (preview) return <Preview prog={prog} imported={programId === 'upload'} onStart={() => setAssigning(true)} onChange={() => { setPreview(false); window.scrollTo(0, 0) }}>{assign}</Preview>
   const { plan } = prog
   const edit = (p: Partial<Plan>) => { setProg({ ...prog, plan: { ...plan, ...p } }); setDirty(true) }
   const editDay = (i: number, d: Partial<ProgramDay>) => edit({ days: plan.days.map((x, k) => (k === i ? { ...x, ...d } : x)) })
@@ -120,21 +122,41 @@ function CreateOwn({ a, onReady }: { a: AthleteDetail; onReady: (p: Plan, name: 
     {doctor && <div className="note warn stack"><p>You told us about dizziness, your heart rate, POTS or low iron. Ask your doctor before you start.</p>
       <Pick on={cleared} onClick={() => setCleared(!cleared)} title="My doctor says strength training is OK for me" /></div>}
     <button className="btn main big full" disabled={!ready} onClick={make}>Make My Program</button>
-    <button className="btn full" onClick={() => go('plan-own')}>I'll build my own</button>
+    <button className="btn full" onClick={() => go('plan-own')}>I'll Build My Own</button>
+    <button className="btn full" onClick={() => go('plan-upload')}>Upload One I've Been Doing</button>
   </Page>
 }
 
 /** What was made, in plain words, with one button to start. The full editor is a tap away. */
-function Preview({ prog, onStart, onChange, children }: { prog: Program; onStart: () => void; onChange: () => void; children: ReactNode }) {
+function Preview({ prog, imported, onStart, onChange, children }: { prog: Program; imported: boolean; onStart: () => void; onChange: () => void; children: ReactNode }) {
   const { plan } = prog
-  return <Page title={`Your ${prog.name}`} back={['today', 'Today']}>
+  const about = plan.summary.length > 0 && <details className="note" open={imported}><summary>{imported ? 'Good to Know' : 'Why this program looks like this'}</summary><ul style={{ margin: 0, paddingInlineStart: 20 }}>{plan.summary.map(s => <li key={s}>{s}</li>)}</ul></details>
+  return <Page title={imported ? 'Does This Look Right?' : `Your ${prog.name}`} back={['today', 'Today']}>
     <p className="soft">{plural(plan.weeks.length, 'week')}, {plural(plan.days.length, 'day')} a week. You can change anything, now or later.</p>
+    {imported && about}
     <button className="btn main big full" onClick={onStart}>Start This Program</button>
     <button className="btn full" onClick={onChange}>Change something</button>
     {plan.days.map(d => <Section key={d.id} title={`${WEEKDAYS[d.weekday]}: ${d.title}`} side={<span className="soft num">About {estimateMinutes(d.exercises)} min</span>}>
-      <div className="list">{d.exercises.map(e => <div key={e.key}><span><span className="strong">{e.name}</span><br /><span className="soft">{planText(e)}</span></span></div>)}</div></Section>)}
-    <details className="note"><summary>Why this program looks like this</summary><ul style={{ margin: 0, paddingInlineStart: 20 }}>{plan.summary.map(s => <li key={s}>{s}</li>)}</ul></details>
+      <div className="list">{d.exercises.map(e => <div key={e.key}><span><span className="strong">{e.name}</span><br /><span className="soft">{planText(e)}{e.weight ? `, ${e.weight} lb` : ''}</span></span></div>)}</div></Section>)}
+    {!imported && about}
     {children}
+  </Page>
+}
+
+/** For a program someone already follows, typed, pasted, in a file, or from The System. */
+function Upload({ a, self, onReady }: { a: AthleteDetail; self: boolean; onReady: (p: Plan, name: string) => void }) {
+  const [text, setText] = useState(''), [bad, setBad] = useState(''), [reading, setReading] = useState(false)
+  const read = async (get: () => Imported | Promise<Imported>) => {
+    setBad(''); setReading(true)
+    try { const { plan, name } = await get(); onReady(plan, name) } catch (e) { setBad(message(e)) } finally { setReading(false) }
+  }
+  return <Page title="Upload a Program" back={self ? ['training', 'Training'] : [`athlete-${a.id}`, a.name]}>
+    <div className="card stack"><Field label="Type or paste one week"><textarea rows={9} value={text} onChange={e => setText(e.target.value)} placeholder={'Monday: Legs\nLeg Press 3x10\nLeg Curl 3x12\n\nThursday: Upper Body\nBench Press 3x8 at 65 lb'} /></Field>
+      <button className="btn main big full" disabled={reading || !text.trim()} onClick={() => read(() => parseProgram(text))}>Read My Program</button></div>
+    {bad && <p className="note stop" role="alert">{bad}</p>}
+    <div className="card stack"><h2>Or Use a File</h2><p className="soft">A PDF, a text file, or a backup from The System. For Word or Excel, copy it and paste it above.</p>
+      <label className="btn full">{reading ? 'Reading…' : 'Choose a File'}<input type="file" className="hide" accept=".pdf,.txt,.csv,.tsv,.json,.md,application/pdf,application/json,text/plain,text/csv" disabled={reading} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(() => parseFile(f)) }} /></label>
+      <details><summary>Using The System?</summary><p>In The System, open Profile, scroll to Backup and tap <b>Export backup</b>. Then choose that file here. It brings over this week's program and your last weights. Nothing changes in The System.</p></details></div>
   </Page>
 }
 
@@ -157,12 +179,13 @@ function Create({ a, onReady }: { a: AthleteDetail; onReady: (p: Plan, name: str
     </div>
     <button className="btn main big full" onClick={make}>Suggest a program</button>
     <button className="btn full" onClick={() => onReady(blank(weeks ?? 4, 1).plan, 'New Program')}>Build it myself</button>
+    <button className="btn full" onClick={() => go(`program-${a.id}-upload`)}>Upload a program</button>
   </Page>
 }
 
 function Weeks({ plan, edit, addDay }: { plan: Plan; edit: (p: Partial<Plan>) => void; addDay: () => void }) {
   const set = (i: number, p: Partial<Plan['weeks'][number]>) => edit({ weeks: plan.weeks.map((w, k) => (k === i ? { ...w, ...p } : w)) })
-  const vol = useMemo(() => Object.entries(setsPerMuscle(plan.days.flatMap(d => d.exercises.map(e => ({ exId: e.exId, sets: e.sets }))))).filter(([m]) => m !== 'balance' && m !== 'mobility').sort((a, b) => b[1] - a[1]), [plan.days])
+  const vol = useMemo(() => Object.entries(setsPerMuscle(plan.days.flatMap(d => d.exercises.map(e => ({ exId: e.exId, sets: e.sets, muscles: e.muscles }))))).filter(([m]) => m !== 'balance' && m !== 'mobility').sort((a, b) => b[1] - a[1]), [plan.days])
   const top = Math.max(1, ...vol.map(v => v[1]))
   return <>
     <Pick on={plan.autoProgress} onClick={() => edit({ autoProgress: !plan.autoProgress })} title="Suggest small increases" sub="When every set reaches its target with effort to spare, the next workout suggests one more rep, or 5 to 10 lb more. Otherwise it repeats last time." />

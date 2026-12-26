@@ -121,10 +121,10 @@ export function weeklyStats(logs: SetLog[], workouts: Workout[], today: string, 
   return out
 }
 
-/** Hard sets per muscle. Helper muscles count as half a set. */
-export function setsPerMuscle(items: { exId: string; sets: number }[]) {
+/** Hard sets per muscle. Helper muscles count as half a set. `muscles` is for exercises people typed in themselves. */
+export function setsPerMuscle(items: { exId: string; sets: number; muscles?: Muscle[] }[]) {
   const out: Record<string, number> = {}
-  for (const it of items) (BY_ID[it.exId]?.muscles ?? []).forEach((m, i) => { out[m] = (out[m] ?? 0) + it.sets * (i ? 0.5 : 1) })
+  for (const it of items) (BY_ID[it.exId]?.muscles ?? it.muscles ?? []).forEach((m, i) => { out[m] = (out[m] ?? 0) + it.sets * (i ? 0.5 : 1) })
   return out
 }
 
@@ -134,8 +134,9 @@ export const VOLUME: Muscle[] = ['chest', 'back', 'quads', 'hamstrings', 'glutes
 /** Planned and finished hard sets for one week, Monday to Sunday. */
 export function weekVolume(workouts: (Workout & { logs: Record<string, SetLog> })[], start: string) {
   const end = addDays(start, 6), inside = (d: string) => d >= start && d <= end
-  const planned = setsPerMuscle(workouts.filter(w => inside(w.date)).flatMap(w => w.prescription.map(p => ({ exId: p.exId, sets: p.sets }))))
-  const done = setsPerMuscle(workouts.flatMap(w => Object.values(w.logs)).filter(l => counts(l) && inside(localDay(new Date(l.at)))).map(l => ({ exId: l.exId, sets: 1 })))
+  const own = new Map(workouts.flatMap(w => w.prescription.map(p => [p.exId, p.muscles] as const)))
+  const planned = setsPerMuscle(workouts.filter(w => inside(w.date)).flatMap(w => w.prescription.map(p => ({ exId: p.exId, sets: p.sets, muscles: p.muscles }))))
+  const done = setsPerMuscle(workouts.flatMap(w => Object.values(w.logs)).filter(l => counts(l) && inside(localDay(new Date(l.at)))).map(l => ({ exId: l.exId, sets: 1, muscles: own.get(l.exId) })))
   return VOLUME.map(muscle => ({ muscle, planned: planned[muscle] ?? 0, done: done[muscle] ?? 0 }))
 }
 

@@ -75,13 +75,16 @@ function Today({ list }: { list: FullWorkout[] }) {
   </Page>
 }
 
+const Ways = () => <><button className="btn main big full" onClick={() => go('plan-new')}>Make One for Me</button>
+  <button className="btn full" onClick={() => go('plan-own')}>I'll Build My Own</button>
+  <button className="btn full" onClick={() => go('plan-upload')}>Upload One I've Been Doing</button></>
+
 /** For anyone without a coach: a program made for them, their own, or a coach after all. */
 function GetStarted() {
   const [coach, setCoach] = useState(false)
   if (coach) return <><JoinCoach /><button className="btn plain" onClick={() => setCoach(false)}>I don't have a coach</button></>
-  return <div className="card today stack"><h2>Get Your Program</h2><p>We can make one from your answers, or you can build it yourself.</p>
-    <button className="btn main big full" onClick={() => go('plan-new')}>Make One for Me</button>
-    <button className="btn full" onClick={() => go('plan-own')}>I'll Build My Own</button>
+  return <div className="card today stack"><h2>Get Your Program</h2><p>We can make one from your answers, or you can bring your own.</p>
+    <Ways />
     <button className="btn plain" onClick={() => setCoach(true)}>I have a coach</button></div>
 }
 
@@ -92,9 +95,8 @@ function MyProgram() {
   if (!data) return error ? <p className="note stop">{error}</p> : null
   const active = data.programs.find(p => p.status === 'active'), drafts = data.programs.filter(p => p.status === 'draft')
   return <Section title="My Program"><div className="card stack">{active ? <><div><h3>{active.name}</h3><p className="soft">{plural(active.plan.days.length, 'day')} a week for {plural(active.plan.weeks.length, 'week')}</p></div>
-    <button className="btn full" onClick={() => go('plan-' + active.id)}>Change my program</button></> : <p>You don't have a program yet.</p>}
-    <button className="btn full" onClick={() => go('plan-new')}>{active ? 'Get a new one' : 'Make One for Me'}</button>
-    {!active && <button className="btn full" onClick={() => go('plan-own')}>I'll Build My Own</button>}</div>
+    <button className="btn full" onClick={() => go('plan-' + active.id)}>Change My Program</button>
+    <details><summary>Start a New One</summary><div className="stack"><Ways /></div></details></> : <><p>You don't have a program yet.</p><Ways /></>}</div>
     {drafts.length > 0 && <div className="list">{drafts.map(p => <a key={p.id} href={'#plan-' + p.id}><span className="grow strong">{p.name}</span><span className="tag">Not started</span><span className="chev">›</span></a>)}</div>}</Section>
 }
 
