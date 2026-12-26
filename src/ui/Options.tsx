@@ -36,8 +36,13 @@ function CopyLink() {
 /** The easiest way this browser has of putting the app on the device. */
 function HowToInstall({ done }: { done?: () => void }) {
   const prompt = useInstallPrompt()
-  // Brave on Android can only make a shortcut with its own badge on it. Chrome makes a real app.
-  if (isAndroid && isBrave) return <><p>Brave can only add a shortcut. Chrome installs the real app, and you can remove the shortcut after.</p><a className="btn main big full" href={chromeLink()} onClick={done}>Open in Chrome</a></>
+  // Brave on Android puts its own badge on the icon. Chrome does not.
+  if (isAndroid && isBrave) {
+    const chrome = <a className={prompt ? 'btn full' : 'btn main big full'} href={chromeLink()} onClick={done}>Open in Chrome</a>
+    return prompt
+      ? <><button className="btn main big full" onClick={() => { void install(); done?.() }}>Install</button><p className="soft">Brave puts its own badge on the icon. Chrome doesn't.</p>{chrome}</>
+      : <><p>Brave isn't offering to install right now. Chrome can do it.</p>{chrome}</>
+  }
   if (prompt) return <button className="btn main big full" onClick={() => { void install(); done?.() }}>Install</button>
   if (isApple) return <><Steps list={[
     [SHARE, <>Tap the <strong>Share</strong> button. Don't see it? Open the browser's menu first.</>],
@@ -68,15 +73,23 @@ function HowToInstall({ done }: { done?: () => void }) {
 export const Install = () => (__DEMO__ || installed ? null : <Section title="Get the app"><div className="card stack"><HowToInstall /></div></Section>)
 
 const KEY = 'pretty-strong-install-asked'
-const askedLately = () => { try { return Date.now() - Number(localStorage.getItem(KEY) ?? 0) < 7 * 864e5 } catch { return true } }
+/** What was closed in the last week: "steps", or "button" if one tap would have done it. */
+const lastClosed = () => {
+  try {
+    const [when, what] = (localStorage.getItem(KEY) ?? '0').split(' ')
+    return Date.now() - Number(when) < 7 * 864e5 ? what ?? 'steps' : ''
+  } catch { return 'button' }
+}
 
 /** Offers to install, once someone is signed in and set up. Waits a week after a "not now". */
 export function InstallPopup() {
   const prompt = useInstallPrompt()
-  const [closed, setClosed] = useState(() => __DEMO__ || installed || askedLately()), [waited, setWaited] = useState(false)
-  useEffect(() => { const t = setTimeout(() => setWaited(true), 3000); return () => clearTimeout(t) }, []) // gives the browser time to offer its own one-tap install
-  if (closed || !(prompt || waited)) return null
-  const close = () => { setClosed(true); try { localStorage.setItem(KEY, String(Date.now())) } catch { /* storage blocked: it asks again next time */ } }
+  const [closed, setClosed] = useState(lastClosed), [waited, setWaited] = useState(false)
+  // Gives the browser time to offer its own one-tap install. Phones can be slow to.
+  useEffect(() => { const t = setTimeout(() => setWaited(true), isAndroid && !isFirefox ? 8000 : 3000); return () => clearTimeout(t) }, [])
+  // Someone who closed the written steps still gets the button if it turns up later.
+  if (__DEMO__ || installed || closed === 'button' || (!prompt && (closed || !waited))) return null
+  const close = () => { const what = prompt ? 'button' : 'steps'; setClosed(what); try { localStorage.setItem(KEY, `${Date.now()} ${what}`) } catch { /* storage blocked: it asks again next time */ } }
   return <Sheet title={isApple || isAndroid ? 'Put the app on your phone' : 'Install the app'} onClose={close}>
     <div className="row"><img src="./icon-192.png" alt="" width="64" height="64" style={{ borderRadius: 14 }} /><p>It gets its own icon and opens with one tap.</p></div>
     <HowToInstall done={close} /><button className="btn full" onClick={close}>Not now</button></Sheet>

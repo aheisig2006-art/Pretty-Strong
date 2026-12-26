@@ -6,7 +6,8 @@ interface InstallPrompt extends Event { prompt(): Promise<{ outcome: 'accepted' 
 let waiting: InstallPrompt | null = null
 const listeners = new Set<() => void>()
 const change = (p: InstallPrompt | null) => { waiting = p; listeners.forEach(f => f()) }
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); change(e as InstallPrompt) })
+// Phones may also show the browser's own install message, so it is not held back there. Computers have a button in the address bar anyway.
+addEventListener('beforeinstallprompt', e => { if (!isAndroid) e.preventDefault(); change(e as InstallPrompt) })
 addEventListener('appinstalled', () => change(null))
 
 export const useInstallPrompt = () => useSyncExternalStore(f => { listeners.add(f); return () => { listeners.delete(f) } }, () => waiting)
