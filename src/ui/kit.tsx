@@ -141,4 +141,4 @@ export function planText(p: { sets: number; repLo: number; repHi: number; second
   const r = p.seconds ? `${p.seconds} seconds` : p.repLo === p.repHi ? `${p.repLo} reps` : `${p.repLo} to ${p.repHi} reps`
   return `${plural(p.sets, 'set')} of ${r}${p.perSide ? ' each side' : ''}`
 }
-export const RIR_HELP = 'After a set, ask yourself: how many more good reps could I have done? That number is your "reps left". If you did 8 and could have done 11, you had 3 left. Stopping with a few left keeps your form solid and still builds strength.'
+export const RIR_HELP = 'RIR means reps in reserve: how many more good reps you could have done when you stopped. If you did 8 and could have done 11, that is 3 RIR. A lower number means a harder set. Stopping with a few in reserve keeps your form solid and still builds strength.'

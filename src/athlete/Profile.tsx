@@ -50,7 +50,7 @@ export function Profile() {
     <Notifications />
     <ColorChoice />
     <Install />
-    <details className="card"><summary>What is “reps left”?</summary><p>{RIR_HELP}</p></details>
+    <details className="card"><summary>What's RIR?</summary><p>{RIR_HELP}</p></details>
     <button className="btn full" onClick={signOut}>Sign out</button>
     {open && <Sheet title={open[0]} onClose={() => { setEdit(undefined); setInfo(me.info); setHealth(me.health ?? { items: [], notes: '' }); setName(me.name) }}>{open[2]}
       <button className="btn main big full" disabled={busy} onClick={async () => { if (await run(async () => { await api.saveProfile(me, name, info, edit === 'Health' ? health : null); await reloadMe() }, 'Saved')) setEdit(undefined) }}>Save</button></Sheet>}

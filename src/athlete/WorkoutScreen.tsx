@@ -73,8 +73,8 @@ export function WorkoutScreen({ workout: w, all }: { workout: FullWorkout; all: 
         <p className="soft">Exercise {at + 1} of {plan.length}{w.suggestionStatus === 'used' ? ', lighter day' : ''}</p>
         {at === 0 && !wasDone && <PhaseLine />}
         <h1>{p.name}</h1>
-        <p>{planText(p)}. Stop with about <b>{p.rir}</b> {p.rir === 1 ? 'rep' : 'reps'} left. Rest {restText(p.rest)}.</p>
-        <div className="row wrap"><button className="btn small" onClick={() => setHelp('how')}>How to do it</button><button className="btn small" onClick={() => setHelp('rir')}>What is “reps left”?</button></div>
+        <p>{planText(p)}. Stop at about <b>{p.rir} RIR</b>. Rest {restText(p.rest)}.</p>
+        <div className="row wrap"><button className="btn small" onClick={() => setHelp('how')}>How to do it</button><button className="btn small" onClick={() => setHelp('rir')}>What's RIR?</button></div>
       </div>
       {p.notes && <p className="note"><b>{me.coaching?.coachName ?? 'Coach'}:</b> {p.notes}</p>}
 
@@ -92,7 +92,7 @@ export function WorkoutScreen({ workout: w, all }: { workout: FullWorkout; all: 
           return <div className={'set' + (big ? ' now' : '')} key={i}>
             <div className="line"><span className="no">{i}</span>
               <button className="body" aria-expanded={big} onClick={() => setEditing(big && l ? '' : `${p.key}:${i}`)}>
-                <span className="strong num" style={{ fontSize: 19 }}>{l?.status === 'skipped' ? 'Not done' : need ? 'Choose a weight' : result(v)}</span>{l && l.status !== 'skipped' && l.rir !== null && <span className="soft">, {l.rir} left</span>}<br />
+                <span className="strong num" style={{ fontSize: 19 }}>{l?.status === 'skipped' ? 'Not done' : need ? 'Choose a weight' : result(v)}</span>{l && l.status !== 'skipped' && l.rir !== null && <span className="soft">, {l.rir} RIR</span>}<br />
                 <span className="soft small num">{before ? `Last time ${result(before)}` : 'First time'}</span></button>
               <button className="tick" aria-pressed={!!l && l.status !== 'skipped'} disabled={!l && need} aria-label={`Set ${i} done`} onClick={() => tick(i)}><Icon name="check" /></button></div>
             {big && <>
@@ -100,7 +100,7 @@ export function WorkoutScreen({ workout: w, all }: { workout: FullWorkout; all: 
                 {!p.bodyweight && <Stepper label="Weight (lb)" step={5} value={v.weight} onChange={weight => change1(i, { weight })} />}
                 {p.seconds ? <Stepper label="Seconds" step={5} max={3600} value={v.seconds} onChange={seconds => change1(i, { seconds })} /> : <Stepper label={p.perSide ? 'Reps each side' : 'Reps'} max={200} value={v.reps} onChange={x => change1(i, { reps: x === null ? null : Math.round(x) })} />}
               </div>
-              {!p.seconds && <div className="step"><span>Reps left in the tank</span><div className="rir" role="radiogroup" aria-label="Reps left in the tank" style={{ border: 0, background: 'none' }}>{[0, 1, 2, 3, 4, 5].map(r => <button key={r} role="radio" aria-checked={v.rir === r} onClick={() => change1(i, { rir: r })} style={{ width: 'auto', fontSize: 18 }}>{r === 5 ? '5+' : r}</button>)}</div></div>}
+              {!p.seconds && <div className="step"><span>RIR (reps you had left)</span><div className="rir" role="radiogroup" aria-label="RIR" style={{ border: 0, background: 'none' }}>{[0, 1, 2, 3, 4, 5].map(r => <button key={r} role="radio" aria-checked={v.rir === r} onClick={() => change1(i, { rir: r })} style={{ width: 'auto', fontSize: 18 }}>{r === 5 ? '5+' : r}</button>)}</div></div>}
               {l && <button className="btn small" onClick={() => setEditing('')}>Done editing</button>}
             </>}
           </div>
@@ -114,7 +114,7 @@ export function WorkoutScreen({ workout: w, all }: { workout: FullWorkout; all: 
       {!lastOne && !wasDone && <button className="btn plain" onClick={() => setHelp('finish')}>End workout early</button>}
       {timer.active && <div style={{ height: 90 }} />}
 
-      {help === 'rir' && <Sheet title="What is “reps left”?" onClose={() => setHelp(undefined)}><p>{RIR_HELP}</p><p className="soft">Not sure? Take your best guess. It gets easier with practice.</p></Sheet>}
+      {help === 'rir' && <Sheet title="What's RIR?" onClose={() => setHelp(undefined)}><p>{RIR_HELP}</p><p className="soft">Not sure? Take your best guess. It gets easier with practice.</p></Sheet>}
       {help === 'how' && <Sheet title={p.name} onClose={() => setHelp(undefined)}><p>{p.how}</p><p className="soft">Stop if you feel sharp pain, dizziness or chest discomfort.</p></Sheet>}
       {help === 'note' && <Note text={w.exNotes?.[p.key] ?? ''} onClose={() => setHelp(undefined)} onSave={t => { api.saveExNote(w.id, p.key, t); setHelp(undefined) }} />}
       {help === 'stop' && <CannotDo onClose={() => setHelp(undefined)} onPick={(reason, message) => {

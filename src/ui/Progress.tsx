@@ -63,7 +63,7 @@ function BigThree({ info, logs, mine }: { info: AthleteInfo; logs: SetLog[]; min
   return <Section title="Estimated 1RM"><div className="card stack">
     <div className="lifts num">{lifts.map(l => <div key={l.key}><span>{l.name}</span><b>{l.max ? `${l.max} lb` : '–'}</b><span>{l.workouts ? `${plural(l.workouts, 'workout')}` : l.pr ? 'From the PR' : 'No data yet'}{l.pr && <><br />PR {l.pr}</>}</span></div>)}</div>
     {total > 0 && <p className="num"><b>{total.toLocaleString('en-US')} lb</b> <span className="soft">total</span></p>}
-    <p className="soft small">1RM is the most {mine ? 'you' : 'they'} could probably lift once. It starts from {mine ? 'your' : 'their'} PR and gets sharper with every logged barbell set, using weight, reps and reps left. Nobody needs to test it.</p>
+    <p className="soft small">1RM is the most {mine ? 'you' : 'they'} could probably lift once. It starts from {mine ? 'your' : 'their'} PR and gets sharper with every logged barbell set, using weight, reps and RIR. Nobody needs to test it.</p>
     {mine && lifts.some(l => !l.pr) && <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => go('profile')}>Add my PRs in Profile</button>}
   </div></Section>
 }

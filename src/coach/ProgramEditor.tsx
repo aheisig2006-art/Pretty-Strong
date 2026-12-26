@@ -106,9 +106,9 @@ function Weeks({ plan, edit, addDay }: { plan: Plan; edit: (p: Partial<Plan>) =>
   return <>
     <Pick on={plan.autoProgress} onClick={() => edit({ autoProgress: !plan.autoProgress })} title="Suggest small increases" sub="When every set reaches its target with effort to spare, the next workout suggests one more rep, or 5 to 10 lb more. Otherwise it repeats last time." />
     <Section title="Weeks" side={<button className="btn small" disabled={plan.weeks.length >= 12} onClick={() => edit({ weeks: [...plan.weeks, { ...plan.weeks.at(-1)!, label: 'Build', recovery: false }] })}>Add week</button>}>
-      <p className="soft">Fewer reps left means harder sets. Week 1 matches the numbers on each exercise, and later weeks shift from there.</p>
+      <p className="soft">RIR means reps in reserve. A lower RIR means harder sets. Week 1 matches the numbers on each exercise, and later weeks shift from there.</p>
       {plan.weeks.map((w, i) => <div className="card stack" key={i}><div className="row between"><h3>Week {i + 1}: {titleCase(w.label)}</h3>{plan.weeks.length > 1 && <button className="btn small plain danger" onClick={() => edit({ weeks: plan.weeks.filter((_, k) => k !== i) })}>Remove</button>}</div>
-        <div className="two"><Stepper label="Reps left" max={5} value={w.rir} onChange={v => i === 0 ? edit({ weeks: plan.weeks.map((x, k) => k === 0 ? { ...x, rir: v ?? 3 } : x), days: plan.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e, rir: Math.max(0, Math.min(5, e.rir + (v ?? 3) - w.rir)) })) })) }) : set(i, { rir: v ?? 3 })} />
+        <div className="two"><Stepper label="RIR" max={5} value={w.rir} onChange={v => i === 0 ? edit({ weeks: plan.weeks.map((x, k) => k === 0 ? { ...x, rir: v ?? 3 } : x), days: plan.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e, rir: Math.max(0, Math.min(5, e.rir + (v ?? 3) - w.rir)) })) })) }) : set(i, { rir: v ?? 3 })} />
           <SetChange value={w.setChange} onChange={v => set(i, { setChange: v })} /></div>
         <Pick on={!!w.recovery} title="Recovery week" sub="Easier effort and one less set" onClick={() => set(i, w.recovery ? { recovery: false, label: 'Build', rir: 3, setChange: 0 } : { recovery: true, label: 'Recovery Week', rir: 5, setChange: -1 })} /></div>)}</Section>
     <Section title="Weekly sets per muscle"><div className="card stack"><p className="soft small">Before weekly changes. Helper muscles count as half. RP Strength suggests about 6 to 16 a week for chest for most trained people; beginners grow on less.</p>
@@ -127,13 +127,13 @@ function ExerciseList({ list, equip, known, extraRest, onChange }: { list: Presc
   return <Section title="Exercises" side={<span className="soft num">About {estimateMinutes(list, extraRest)} min</span>}>
     {list.map((e, i) => <div className="card stack" key={e.key}>
       <button className="back" style={{ color: 'inherit', textAlign: 'start', fontWeight: 400, padding: 0 }} aria-expanded={open === e.key} onClick={() => setOpen(open === e.key ? '' : e.key)}>
-        <h3>{i + 1}. {e.name}</h3><span className="soft">{planText(e)}{e.weight ? `, ${e.weight} lb` : ''}, {e.rir} left, rest {rest(e.rest)}</span>{e.notes && <><br />“{e.notes}”</>}</button>
+        <h3>{i + 1}. {e.name}</h3><span className="soft">{planText(e)}{e.weight ? `, ${e.weight} lb` : ''}, {e.rir} RIR, rest {rest(e.rest)}</span>{e.notes && <><br />“{e.notes}”</>}</button>
       {missing(e) && <p className="note warn small">They did not list: {missing(e)}.</p>}
       {open === e.key ? <>
         <div className="two"><Stepper label="Working sets" min={1} max={10} value={e.sets} onChange={v => set(e.key, { sets: v || 1 })} /><Stepper label="Warm-up sets" max={3} value={e.warmups} onChange={v => set(e.key, { warmups: v ?? 0 })} /></div>
         {e.seconds ? <Stepper label="Seconds" step={5} min={5} max={600} value={e.seconds} onChange={v => set(e.key, { seconds: v || 5 })} />
           : <div className="two"><Stepper label="Reps from" min={1} max={100} value={e.repLo} onChange={v => set(e.key, { repLo: v || 1, repHi: Math.max(e.repHi, v || 1) })} /><Stepper label="Reps to" min={1} max={100} value={e.repHi} onChange={v => set(e.key, { repHi: v || 1, repLo: Math.min(e.repLo, v || 1) })} /></div>}
-        <div className="two">{!e.bodyweight && <Stepper label="Weight (lb)" step={5} empty="They pick" value={e.weight} onChange={v => set(e.key, { weight: v || null })} />}<Stepper label="Reps left" max={5} value={e.rir} onChange={v => set(e.key, { rir: v ?? 3 })} /></div>
+        <div className="two">{!e.bodyweight && <Stepper label="Weight (lb)" step={5} empty="They pick" value={e.weight} onChange={v => set(e.key, { weight: v || null })} />}<Stepper label="RIR" max={5} value={e.rir} onChange={v => set(e.key, { rir: v ?? 3 })} /></div>
         <Stepper label="Rest (seconds)" step={15} max={900} value={e.rest} onChange={v => set(e.key, { rest: v ?? 60 })} />
         <Field label="Coaching note (optional)"><textarea value={e.notes} onChange={x => set(e.key, { notes: x.target.value })} /></Field>
         <Field label="Instructions"><textarea value={e.how} onChange={x => set(e.key, { how: x.target.value })} /></Field>

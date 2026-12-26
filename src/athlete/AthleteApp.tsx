@@ -99,9 +99,9 @@ export function Results({ w }: { w: FullWorkout }) {
     {w.feedback?.note && <p className="note">“{w.feedback.note}”</p>}
     <div className="stack">{w.prescription.map(p => {
       const sets = logs.filter(l => l.key === p.key && l.kind === 'work').sort((a, b) => a.setNo - b.setNo)
-      return <div className="card stack tight" key={p.key}><h3>{p.name}</h3><p className="soft small">Planned: {planText(p)}{p.weight ? ` at ${p.weight} lb` : ''}, {p.rir} reps left</p>
+      return <div className="card stack tight" key={p.key}><h3>{p.name}</h3><p className="soft small">Planned: {planText(p)}{p.weight ? ` at ${p.weight} lb` : ''}, {p.rir} RIR</p>
         {p.notes && <p className="small">Coach: {p.notes}</p>}
-        {sets.map(s => <p key={s.setNo} className="num">{s.setNo}. {s.status === 'skipped' ? <span className="soft">Not done{s.reason ? `: ${s.reason.toLowerCase()}` : ''}</span> : <>{result(s, p.perSide)}{s.rir !== null && <span className="soft">, {s.rir} left</span>}{s.status === 'incomplete' && <span className="soft"> (below target)</span>}</>}</p>)}
+        {sets.map(s => <p key={s.setNo} className="num">{s.setNo}. {s.status === 'skipped' ? <span className="soft">Not done{s.reason ? `: ${s.reason.toLowerCase()}` : ''}</span> : <>{result(s, p.perSide)}{s.rir !== null && <span className="soft">, {s.rir} RIR</span>}{s.status === 'incomplete' && <span className="soft"> (below target)</span>}</>}</p>)}
         {w.exNotes?.[p.key] && <p className="note small">“{w.exNotes[p.key]}”</p>}</div>
     })}</div>
   </>
