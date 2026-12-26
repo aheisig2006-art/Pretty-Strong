@@ -5,6 +5,7 @@ import type { Me } from './api/types'
 import { localDay } from './training/strength'
 import { Ctx, Icon, Wait, go, message, useRoute } from './ui/kit'
 import { AthleteApp } from './athlete/AthleteApp'
+import { applyColor } from './ui/look'
 import { Onboarding } from './athlete/Onboarding'
 import { CoachApp } from './coach/CoachApp'
 
@@ -23,6 +24,7 @@ export function Shell({ store, suggestedName, signOut }: { store: Store; suggest
   const say = useCallback((t: string) => { setToast(t); clearTimeout(timer.current); timer.current = window.setTimeout(() => setToast(''), 4500) }, [])
   const reloadMe = useCallback(async () => { try { setMe(await api.me()) } catch (e) { setError(message(e)) } }, [api])
   useEffect(() => { void reloadMe() }, [reloadMe])
+  useEffect(() => { if (me) applyColor(me.info.color) }, [me])
   useEffect(() => api.onPending(setPending), [api])
   useEffect(() => api.onSaveError(e => say(`That did not save. ${message(e)}`)), [api, say])
   useEffect(() => {

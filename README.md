@@ -24,6 +24,7 @@ Every push to `main` runs the tests, then publishes the site.
 | `src/training` | Exercises, program generator, progression, records, check-in advice. No screens. |
 | `src/api` | Reading and saving data |
 | `src/athlete`, `src/coach`, `src/ui` | Screens |
+| `src/ui/look.ts` | The color choices. The app is dark only, on purpose. |
 | `src/demo` | The demo's made-up people |
 | `docs/training-sources.md` | Where the training numbers come from |
 

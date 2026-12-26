@@ -60,7 +60,7 @@ export function Onboarding({ suggestedName }: { suggestedName: string }) {
   const ready = step !== 'experience' || !!info.experience
   return (
     <main className="stack wide">
-      <div className="bar" role="progressbar" aria-label="Setup" aria-valuenow={at + 1} aria-valuemin={1} aria-valuemax={steps.length} style={{ background: '#d5dbd7' }}><i style={{ width: `${((at + 1) / steps.length) * 100}%`, background: 'var(--green)' }} /></div>
+      <div className="bar" role="progressbar" aria-label="Setup" aria-valuenow={at + 1} aria-valuemin={1} aria-valuemax={steps.length} style={{ background: '#414b50' }}><i style={{ width: `${((at + 1) / steps.length) * 100}%`, background: 'var(--accent-text)' }} /></div>
       <div className="stack tight"><h1>{title}</h1>{text && <p className="soft">{text}</p>}</div>
       {fields}
       <div className="row">{at > 0 ? <button className="btn" onClick={() => move(steps[at - 1])}>Back</button> : <button className="btn plain" onClick={signOut}>Sign out</button>}

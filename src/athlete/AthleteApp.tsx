@@ -58,7 +58,7 @@ function Today({ list }: { list: FullWorkout[] }) {
     {now && <Section title="What you will do"><div className="list">{now.prescription.map(p => <div key={p.key}><span><span className="strong">{p.name}</span><br /><span className="soft">{planText(p)}</span></span></div>)}</div></Section>}
 
     {missed.length > 0 && <Section title="From earlier this week"><div className="list">{missed.map(w => <div key={w.id} style={{ flexWrap: 'wrap' }}>
-      <span className="grow"><span className="strong">{w.title}</span><br /><span className="soft">{day(w.date)}</span></span>
+      <span className="most"><span className="strong">{w.title}</span><br /><span className="soft">{day(w.date)}</span></span>
       <span className="row"><button className="btn small" onClick={() => { api.moveWorkout(w.id, today); window.scrollTo(0, 0) }}>Do today</button><button className="btn small plain" onClick={() => api.skipWorkout(w.id, 'Skipped')}>Skip</button></span></div>)}</div></Section>}
     {now && next && <p className="soft">After this: {next.title}, {day(next.date, true)}.</p>}
     {checking && <CheckIn workout={checking} all={list} onClose={() => setChecking(undefined)} />}

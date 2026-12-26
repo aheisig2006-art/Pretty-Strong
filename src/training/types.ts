@@ -76,7 +76,10 @@ export type Experience = 'none' | 'some' | 'beginner' | 'intermediate' | 'advanc
 export type Goal =
   | 'strength' | 'muscle' | 'physique' | 'general' | 'independence' | 'longevity' | 'balance' | 'mobility' | 'athletic' | 'bodyweight' | 'confidence'
 
+export type Color = 'green' | 'blue' | 'purple'
 export interface AthleteInfo {
+  /** The person's color choice for the app. Kept here so it follows them to every device. */
+  color?: Color
   age?: number
   heightIn?: number
   bodyweight?: number

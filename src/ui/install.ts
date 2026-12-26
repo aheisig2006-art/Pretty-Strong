@@ -1,0 +1,19 @@
+import { useSyncExternalStore } from 'react'
+
+/** Chrome and Edge hand the page an install prompt it can show later. Safari has no such thing. */
+interface InstallPrompt extends Event { prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }> }
+
+let waiting: InstallPrompt | null = null
+const listeners = new Set<() => void>()
+const change = (p: InstallPrompt | null) => { waiting = p; listeners.forEach(f => f()) }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); change(e as InstallPrompt) })
+addEventListener('appinstalled', () => change(null))
+
+export const useInstallPrompt = () => useSyncExternalStore(f => { listeners.add(f); return () => { listeners.delete(f) } }, () => waiting)
+/** A prompt can be shown once. The browser sends a new one if the person says no. */
+export async function install() { const p = waiting; if (p) { change(null); await p.prompt() } }
+
+export const installed = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+// iPads say they are Macs, but Macs have no touch screen.
+export const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Mac') && navigator.maxTouchPoints > 1)
+export const isAndroid = /Android/.test(navigator.userAgent)

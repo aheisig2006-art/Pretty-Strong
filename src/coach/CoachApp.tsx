@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Invite, Program } from '../api/types'
 import { Confirm, Field, Page, Section, Sheet, Wait, day, go, plural, useAction, useApp, useLoad } from '../ui/kit'
+import { ColorChoice, Install } from '../ui/Options'
 import { AthletePage } from './AthletePage'
 import { ProgramEditor, WorkoutEditor } from './ProgramEditor'
 
@@ -68,7 +69,7 @@ function Programs() {
   return <Page title="Programs">
     {!any && <p className="card">Programs you build will be listed here. Open an athlete to create the first one.</p>}
     {data.filter(a => a.programs.length).map(a => <Section key={a.id} title={a.name}><div className="list">{a.programs.map(p => <div key={p.id} style={{ flexWrap: 'wrap' }}>
-      <span className="grow"><span className="strong">{p.name}</span><br /><span className="soft">{plural(p.plan.days.length, 'day')} a week, {plural(p.plan.weeks.length, 'week')}</span></span>
+      <span className="most"><span className="strong">{p.name}</span><br /><span className="soft">{plural(p.plan.days.length, 'day')} a week, {plural(p.plan.weeks.length, 'week')}</span></span>
       <span className={'tag' + (p.status === 'active' ? ' good' : '')}>{{ active: 'Active', draft: 'Draft', archived: 'Past' }[p.status]}</span>
       <span className="row"><button className="btn small" onClick={() => go(`program-${a.id}-${p.id}`)}>Open</button><button className="btn small" onClick={() => setCopying(p)}>Copy to…</button></span></div>)}</div></Section>)}
     {copying && <Sheet title={`Use “${copying.name}” for`} onClose={() => setCopying(undefined)}><p className="soft">You get a separate copy to adjust. The original does not change.</p>
@@ -91,6 +92,8 @@ function Settings() {
         <div className="list">{(coaches.data ?? []).map(c => <div key={c.id}><span className="grow strong">{c.name || 'Coach'}{c.id === me.id && ' (you)'}</span>{c.id !== me.id && <button className="btn small danger" onClick={() => setRemoving(c)}>Remove</button>}</div>)}</div>
         <button className="btn main full" onClick={() => setInviting(true)}>Invite a coach</button></Section>
       <OpenInvites list={invites.data?.filter(i => i.kind === 'coach') ?? []} reload={invites.reload} /></>}
+    <ColorChoice />
+    <Install />
     <button className="btn full" onClick={signOut}>Sign out</button>
     {inviting && <InviteSheet kind="coach" onClose={() => { setInviting(false); void invites.reload() }} />}
     {removing && <Confirm title={`Remove ${removing.name}?`} text="They will lose access to all of their athletes right away. The athletes keep their accounts, workouts and history." action="Remove coach" onClose={() => setRemoving(undefined)} onYes={() => run(async () => { await api.removeCoach(removing.id); await coaches.reload() }, 'Coach removed')} />}

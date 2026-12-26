@@ -111,12 +111,12 @@ function LineChart({ points, unit }: { points: Point[]; unit: string }) {
       <svg width={w} height={H} role="img" tabIndex={0} aria-label={`From ${points[0].value} ${unit} on ${day(points[0].at)} to ${points.at(-1)!.value} ${unit} on ${day(points.at(-1)!.at)}, over ${plural(points.length, 'workout')}`}
         style={{ display: 'block', touchAction: 'pan-y' }} onPointerMove={e => near(e.nativeEvent.offsetX)} onPointerDown={e => near(e.nativeEvent.offsetX)} onPointerLeave={() => setAt(null)}
         onKeyDown={e => { if (e.key === 'ArrowLeft') setAt(Math.max(0, show - 1)); if (e.key === 'ArrowRight') setAt(Math.min(points.length - 1, show + 1)) }}>
-        {ticks.map(v => <g key={v}><line x1={L} x2={w - R} y1={y(v)} y2={y(v)} stroke="#e4e8e5" /><text x={L - 8} y={y(v) + 5} textAnchor="end" fontSize="14" fill="#565e62">{v}</text></g>)}
-        <text x={L} y={H - 6} fontSize="14" fill="#565e62">{day(points[0].at).split(', ')[1]}</text>
-        <text x={w - R} y={H - 6} fontSize="14" fill="#565e62" textAnchor="end">{day(points.at(-1)!.at).split(', ')[1]}</text>
-        {at !== null && <line x1={x(show)} x2={x(show)} y1={T} y2={H - B} stroke="#8b948f" />}
-        <polyline points={points.map((q, i) => `${x(i)},${y(q.value)}`).join(' ')} fill="none" stroke="#2b7a4b" strokeWidth="2" strokeLinejoin="round" />
-        <circle cx={x(show)} cy={y(p.value)} r="6" fill="#2b7a4b" stroke="#fff" strokeWidth="2" />
+        {ticks.map(v => <g key={v}><line x1={L} x2={w - R} y1={y(v)} y2={y(v)} stroke="var(--line)" /><text x={L - 8} y={y(v) + 5} textAnchor="end" fontSize="14" fill="var(--soft)">{v}</text></g>)}
+        <text x={L} y={H - 6} fontSize="14" fill="var(--soft)">{day(points[0].at).split(', ')[1]}</text>
+        <text x={w - R} y={H - 6} fontSize="14" fill="var(--soft)" textAnchor="end">{day(points.at(-1)!.at).split(', ')[1]}</text>
+        {at !== null && <line x1={x(show)} x2={x(show)} y1={T} y2={H - B} stroke="var(--edge)" />}
+        <polyline points={points.map((q, i) => `${x(i)},${y(q.value)}`).join(' ')} fill="none" stroke="var(--accent-text)" strokeWidth="2" strokeLinejoin="round" />
+        <circle cx={x(show)} cy={y(p.value)} r="6" fill="var(--accent-text)" stroke="var(--card)" strokeWidth="2" />
       </svg>
     </div>
   )

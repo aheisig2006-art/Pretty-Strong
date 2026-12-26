@@ -1,4 +1,4 @@
-import type { AthleteInfo, Change, Health, Prescribed, SetLog, Workout } from '../training/types'
+import type { AthleteInfo, Change, Color, Health, Prescribed, SetLog, Workout } from '../training/types'
 import type { Answers } from '../training/readiness'
 import { schedule } from '../training/generate'
 import { addDays } from '../training/strength'
@@ -58,11 +58,15 @@ export function createApi(store: Store) {
     async saveProfile(who: Me, name: string, info: AthleteInfo, health: Health | null, onboarded = true) {
       const n = name.trim().slice(0, 80)
       if (!n) throw new Error('Please enter your name.')
-      const ops: Op[] = [{ type: 'set', path: `users/${me}`, data: { name: n, onboarded, info: clean(info) } }]
+      const ops: Op[] = [{ type: 'set', path: `users/${me}`, data: { name: n, onboarded, info: clean({ ...info, color: who.info.color }) } }]
       if (health) ops.push({ type: 'set', path: `users/${me}/private/health`, data: { ...clean(health) } })
       if (who.coaching) ops.push({ type: 'update', path: `coaching/${me}`, data: { athleteName: n } })
       if (who.isCoach || who.isOwner) ops.push({ type: 'update', path: `roles/${me}`, data: { name: n } })
       await store.commit(ops)
+    },
+
+    async saveColor(who: Me, color: Color) {
+      await store.commit([{ type: 'set', path: `users/${me}`, data: { name: who.name, onboarded: who.onboarded, info: clean({ ...who.info, color }) } }])
     },
 
     // ---- invitations and consent

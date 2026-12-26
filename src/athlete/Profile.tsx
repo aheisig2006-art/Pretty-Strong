@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { AthleteInfo, Health } from '../training/types'
 import { Confirm, Field, Page, Pick, RIR_HELP, Section, Sheet, go, height, useAction, useApp } from '../ui/kit'
+import { ColorChoice, Install } from '../ui/Options'
 import { getAlerts, setAlerts } from '../ui/timer'
 import { Basics, BenchmarkFields, EXPERIENCE, EquipmentFields, ExperienceField, GOALS, GoalsField, HealthFields, ScheduleFields, Sharing, healthLabel } from './fields'
 
@@ -45,6 +46,8 @@ export function Profile() {
       <Sharing coach={c.coachName} recovery={c.shareRecovery} health={c.shareHealth} onChange={(r, h) => run(async () => { await api.setSharing(r, h); await reloadMe() }, 'Sharing updated')} />
       <button className="btn danger" onClick={() => setLeaving(true)}>Stop training with {c.coachName}</button></div></Section> : <JoinCoach />}
     <Section title="Rest timer"><div className="stack"><Pick on={alerts.sound} onClick={() => alert({ sound: !alerts.sound })} title="Play a sound when rest ends" /><Pick on={alerts.vibrate} onClick={() => alert({ vibrate: !alerts.vibrate })} title="Vibrate when rest ends" sub="iPhones do not allow this for web apps" /></div></Section>
+    <ColorChoice />
+    <Install />
     <details className="card"><summary>What is “reps left”?</summary><p>{RIR_HELP}</p></details>
     <button className="btn full" onClick={signOut}>Sign out</button>
     {open && <Sheet title={open[0]} onClose={() => { setEdit(undefined); setInfo(me.info); setHealth(me.health ?? { items: [], notes: '' }); setName(me.name) }}>{open[2]}

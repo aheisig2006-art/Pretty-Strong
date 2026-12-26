@@ -70,6 +70,17 @@ describe('roles and invitations', () => {
   })
 })
 
+describe('app color', () => {
+  it('follows the account and survives later profile changes, even from a screen opened before the change', async () => {
+    const before = await A.eve.me()
+    await A.eve.saveColor(before, 'purple') // works before setup is finished
+    expect(await A.eve.me()).toMatchObject({ onboarded: false, info: { color: 'purple' } })
+    await A.eve.saveProfile(await A.eve.me(), 'Eve', { ...before.info, age: 30 }, null)
+    expect((await A.eve.me()).info).toEqual({ age: 30, color: 'purple' })
+  })
+  it('nobody else can change it', () => denied(set('coach1', 'users/ann', { name: 'ann', onboarded: true, info: { color: 'blue' } })))
+})
+
 describe('privacy', () => {
   it('a coach sees only their own athletes', async () => {
     expect((await A.coach1.athletes(TODAY)).map(a => a.id)).toEqual(['ann'])

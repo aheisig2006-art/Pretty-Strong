@@ -3,6 +3,8 @@ import { authMessage, db, leave, onUser, resetPassword, signInEmail, signInGoogl
 import { firestoreStore, type Store } from './api/store'
 import { Shell } from './Shell'
 import { Field, Wait } from './ui/kit'
+import { Install } from './ui/Options'
+import { installed, isApple } from './ui/install'
 
 export function LiveApp() {
   const [state, set] = useState<{ store?: Store; name?: string } | null>()
@@ -29,6 +31,7 @@ function SignIn() {
     <main className="stack wide" style={{ maxWidth: 460, paddingTop: 48 }}>
       <div><h1>Training and Coaching</h1><p className="soft">Your workouts, your coach and your progress in one place.</p></div>
       {mode !== 'reset' && <button className="btn big full" disabled={busy} onClick={() => run(signInGoogle)}>Continue with Google</button>}
+      {mode !== 'reset' && installed && isApple && <p className="soft">If the Google window does not bring you back here, use email and a password instead.</p>}
       <form className="card stack" onSubmit={submit}>
         <h2>{mode === 'in' ? 'Sign in with email' : mode === 'up' ? 'Create an account with email' : 'Reset your password'}</h2>
         <Field label="Email"><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></Field>
@@ -38,6 +41,7 @@ function SignIn() {
         {mode === 'in' && <button type="button" className="btn plain" onClick={() => setMode('reset')}>I forgot my password</button>}
       </form>
       <button className="btn plain" onClick={() => { setNote(undefined); setMode(mode === 'in' ? 'up' : 'in') }}>{mode === 'in' ? 'New here? Create an account' : 'I already have an account'}</button>
+      <Install />
     </main>
   )
 }
