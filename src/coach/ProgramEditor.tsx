@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { newId, type FullWorkout } from '../api/client'
 import type { AthleteDetail, Program } from '../api/types'
 import type { AthleteInfo, Avoid, Equip, Pattern, Plan, Prescribed, ProgramDay } from '../training/types'
+import { titleCase } from '../training/title'
 import { BY_ID, EQUIPMENT, LIBRARY, MUSCLES, substitutes, usable } from '../training/library'
 import { estimateMinutes, generatePlan, makeExercise, restFor, schedule } from '../training/generate'
 import { addDays, setsPerMuscle } from '../training/strength'
@@ -81,9 +82,9 @@ function Create({ a, onReady }: { a: AthleteDetail; onReady: (p: Plan, name: str
   const make = () => {
     const plan = generatePlan({ info, health: a.health, avoid, weeks: weeks ?? 6 })
     if (plan.days.some(d => !d.exercises.length)) { say('No exercises fit those limits. Remove one and try again.'); return }
-    onReady(plan, info.goals?.includes('strength') ? 'Strength program' : 'Training program')
+    onReady(plan, info.goals?.includes('strength') ? 'Strength Program' : 'Training Program')
   }
-  return <Page title={`New program for ${a.name}`} back={[`athlete-${a.id}`, a.name]}>
+  return <Page title={`New Program for ${a.name}`} back={[`athlete-${a.id}`, a.name]}>
     {!a.onboarded && <p className="note warn">They have not finished their setup questions, so check these settings with them.</p>}
     {!a.shareHealth && <p className="note">{a.name} has not shared health information with you. Ask about injuries or conditions before you assign anything.</p>}
     <div className="card stack wide">
@@ -94,7 +95,7 @@ function Create({ a, onReady }: { a: AthleteDetail; onReady: (p: Plan, name: str
       <Stepper label="Weeks" min={1} max={12} value={weeks} onChange={setWeeks} />
     </div>
     <button className="btn main big full" onClick={make}>Suggest a program</button>
-    <button className="btn full" onClick={() => onReady({ days: [{ id: newId(), title: 'Day 1', weekday: 1, notes: '', exercises: [] }], weeks: Array.from({ length: weeks ?? 4 }, () => ({ label: 'Build', rir: 3, setChange: 0 })), autoProgress: true, summary: [] }, 'New program')}>Build it myself</button>
+    <button className="btn full" onClick={() => onReady({ days: [{ id: newId(), title: 'Day 1', weekday: 1, notes: '', exercises: [] }], weeks: Array.from({ length: weeks ?? 4 }, () => ({ label: 'Build', rir: 3, setChange: 0 })), autoProgress: true, summary: [] }, 'New Program')}>Build it myself</button>
   </Page>
 }
 
@@ -106,10 +107,10 @@ function Weeks({ plan, edit, addDay }: { plan: Plan; edit: (p: Partial<Plan>) =>
     <Pick on={plan.autoProgress} onClick={() => edit({ autoProgress: !plan.autoProgress })} title="Suggest small increases" sub="When every set reaches its target with effort to spare, the next workout suggests one more rep, or 5 to 10 lb more. Otherwise it repeats last time." />
     <Section title="Weeks" side={<button className="btn small" disabled={plan.weeks.length >= 12} onClick={() => edit({ weeks: [...plan.weeks, { ...plan.weeks.at(-1)!, label: 'Build', recovery: false }] })}>Add week</button>}>
       <p className="soft">Fewer reps left means harder sets. Week 1 matches the numbers on each exercise, and later weeks shift from there.</p>
-      {plan.weeks.map((w, i) => <div className="card stack" key={i}><div className="row between"><h3>Week {i + 1}: {w.label}</h3>{plan.weeks.length > 1 && <button className="btn small plain danger" onClick={() => edit({ weeks: plan.weeks.filter((_, k) => k !== i) })}>Remove</button>}</div>
+      {plan.weeks.map((w, i) => <div className="card stack" key={i}><div className="row between"><h3>Week {i + 1}: {titleCase(w.label)}</h3>{plan.weeks.length > 1 && <button className="btn small plain danger" onClick={() => edit({ weeks: plan.weeks.filter((_, k) => k !== i) })}>Remove</button>}</div>
         <div className="two"><Stepper label="Reps left" max={5} value={w.rir} onChange={v => i === 0 ? edit({ weeks: plan.weeks.map((x, k) => k === 0 ? { ...x, rir: v ?? 3 } : x), days: plan.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e, rir: Math.max(0, Math.min(5, e.rir + (v ?? 3) - w.rir)) })) })) }) : set(i, { rir: v ?? 3 })} />
           <SetChange value={w.setChange} onChange={v => set(i, { setChange: v })} /></div>
-        <Pick on={!!w.recovery} title="Recovery week" sub="Easier effort and one less set" onClick={() => set(i, w.recovery ? { recovery: false, label: 'Build', rir: 3, setChange: 0 } : { recovery: true, label: 'Recovery week', rir: 5, setChange: -1 })} /></div>)}</Section>
+        <Pick on={!!w.recovery} title="Recovery week" sub="Easier effort and one less set" onClick={() => set(i, w.recovery ? { recovery: false, label: 'Build', rir: 3, setChange: 0 } : { recovery: true, label: 'Recovery Week', rir: 5, setChange: -1 })} /></div>)}</Section>
     <Section title="Weekly sets per muscle"><div className="card stack"><p className="soft small">Before weekly changes. Helper muscles count as half. RP Strength suggests about 6 to 16 a week for chest for most trained people; beginners grow on less.</p>
       {vol.map(([m, n]) => <div className="hbar" key={m}><span>{MUSCLES[m as keyof typeof MUSCLES]}</span><div><i style={{ width: `${(n / top) * 100}%` }} /></div><b className="num">{n}</b></div>)}</div></Section>
     {plan.days.length < 7 && <button className="btn" onClick={addDay}>Add a training day</button>}

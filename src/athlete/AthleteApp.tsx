@@ -43,10 +43,10 @@ function Today({ list }: { list: FullWorkout[] }) {
   return <Page>
     <div><p className="soft">{day(today, true)}</p><h1>Good {hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, {me.name.split(' ')[0]}</h1></div>
     {now ? <div className="card today stack">
-      <div className="stack tight"><p className="soft">{open ? 'In progress' : "Today's workout"}{now.weeks ? `, week ${now.week} of ${now.weeks}` : ''}</p><h1>{now.title}</h1>
+      <div className="stack tight"><p className="soft">{open ? 'In progress' : "Today's Workout"}{now.weeks ? `, week ${now.week} of ${now.weeks}` : ''}</p><h1>{now.title}</h1>
         <p className="soft">{plural(now.prescription.length, 'exercise')}, about {minutes(now, extra)} minutes</p></div>
       {now.notes && <p>{me.coaching?.coachName ?? 'Coach'}: {now.notes}</p>}
-      <button className="btn main big full" onClick={() => (open || now.suggestionStatus ? go('workout-' + now.id) : setChecking(now))}>{open ? 'Resume workout' : 'Start workout'}</button>
+      <button className="btn main big full" onClick={() => (open || now.suggestionStatus ? go('workout-' + now.id) : setChecking(now))}>{open ? 'Resume Workout' : 'Start Workout'}</button>
       {now.suggestionStatus === 'pending' && <p className="soft">You asked for a lighter day. {me.coaching?.coachName} has not answered yet.</p>}
       {now.suggestionStatus === 'used' && now.suggestion && <p className="soft">Lighter day: {describeChange(now.suggestion).join(', ')}.</p>}
     </div>
@@ -108,7 +108,7 @@ function WorkoutDetail({ w }: { w: FullWorkout }) {
     {w.notes && <p className="note">{w.notes}</p>}
     <Results w={w} />
     {w.status === 'done' ? <button className="btn full" onClick={() => go('workout-' + w.id)}>Correct a result</button>
-      : <div className="stack"><button className="btn main big full" onClick={() => go('workout-' + w.id)}>{w.status === 'in_progress' ? 'Resume workout' : 'Do this workout now'}</button>
+      : <div className="stack"><button className="btn main big full" onClick={() => go('workout-' + w.id)}>{w.status === 'in_progress' ? 'Resume Workout' : 'Do This Workout Now'}</button>
         {w.status === 'scheduled' && <button className="btn full" onClick={() => setMoving(true)}>Move to another day</button>}</div>}
     {moving && <Sheet title="Move to another day" onClose={() => setMoving(false)}><div className="list">{Array.from({ length: 10 }, (_, i) => addDays(today, i)).filter(d => d !== w.date).map(d =>
       <button key={d} onClick={() => { api.moveWorkout(w.id, d); setMoving(false); say(`Moved to ${day(d, true)}`) }}>{d === today ? 'Today' : day(d, true)}</button>)}</div></Sheet>}

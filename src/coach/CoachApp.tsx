@@ -80,7 +80,7 @@ function Programs() {
   const any = data.some(a => a.programs.length)
   return <Page title="Programs">
     {!any && <p className="card">Programs you build will be listed here. Open an athlete to create the first one.</p>}
-    {data.filter(a => a.programs.length).map(a => <Section key={a.id} title={a.name}><div className="list">{a.programs.map(p => <div key={p.id} style={{ flexWrap: 'wrap' }}>
+    {data.filter(a => a.programs.length).map(a => <Section key={a.id} title={a.name} asIs><div className="list">{a.programs.map(p => <div key={p.id} style={{ flexWrap: 'wrap' }}>
       <span className="most"><span className="strong">{p.name}</span><br /><span className="soft">{plural(p.plan.days.length, 'day')} a week, {plural(p.plan.weeks.length, 'week')}</span></span>
       <span className={'tag' + (p.status === 'active' ? ' good' : '')}>{{ active: 'Active', draft: 'Draft', archived: 'Past' }[p.status]}</span>
       <span className="row"><button className="btn small" onClick={() => go(`program-${a.id}-${p.id}`)}>Open</button><button className="btn small" onClick={() => setCopying(p)}>Copy to…</button></span></div>)}</div></Section>)}

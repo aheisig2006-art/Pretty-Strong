@@ -23,13 +23,13 @@ export interface GenOptions {
 }
 
 const SPLITS: Record<string, { title: string; slots: Pattern[] }> = {
-  fullA: { title: 'Full body A', slots: ['squat', 'hpush', 'hpull', 'hamcurl', 'core', 'side'] },
-  fullB: { title: 'Full body B', slots: ['hinge', 'vpush', 'vpull', 'lunge', 'core', 'bicep', 'tricep'] },
-  fullC: { title: 'Full body C', slots: ['squat', 'hpull', 'hpush', 'glute', 'calf', 'rear'] },
-  upperA: { title: 'Upper body A', slots: ['hpush', 'hpull', 'vpush', 'vpull', 'bicep', 'tricep', 'side'] },
-  lowerA: { title: 'Lower body A', slots: ['squat', 'hinge', 'quadiso', 'hamcurl', 'calf', 'core'] },
-  upperB: { title: 'Upper body B', slots: ['vpull', 'hpush', 'hpull', 'side', 'rear', 'tricep', 'bicep'] },
-  lowerB: { title: 'Lower body B', slots: ['hinge', 'squat', 'glute', 'lunge', 'calf', 'core'] },
+  fullA: { title: 'Full Body A', slots: ['squat', 'hpush', 'hpull', 'hamcurl', 'core', 'side'] },
+  fullB: { title: 'Full Body B', slots: ['hinge', 'vpush', 'vpull', 'lunge', 'core', 'bicep', 'tricep'] },
+  fullC: { title: 'Full Body C', slots: ['squat', 'hpull', 'hpush', 'glute', 'calf', 'rear'] },
+  upperA: { title: 'Upper Body A', slots: ['hpush', 'hpull', 'vpush', 'vpull', 'bicep', 'tricep', 'side'] },
+  lowerA: { title: 'Lower Body A', slots: ['squat', 'hinge', 'quadiso', 'hamcurl', 'calf', 'core'] },
+  upperB: { title: 'Upper Body B', slots: ['vpull', 'hpush', 'hpull', 'side', 'rear', 'tricep', 'bicep'] },
+  lowerB: { title: 'Lower Body B', slots: ['hinge', 'squat', 'glute', 'lunge', 'calf', 'core'] },
 }
 const BY_DAYS: Record<number, string[]> = {
   1: ['fullA'], 2: ['fullA', 'fullB'], 3: ['fullA', 'fullB', 'fullC'], 4: ['upperA', 'lowerA', 'upperB', 'lowerB'], 5: ['upperA', 'lowerA', 'upperB', 'lowerB', 'fullC'],
@@ -98,14 +98,14 @@ export function blockWeeks(exp: Experience, weeks: number): ProgramWeek[] {
   const n = Math.max(1, Math.min(12, weeks))
   if (isNew(exp) || exp === 'beginner') {
     // Newer lifters progress week to week. A recovery week is the coach's call.
-    return Array.from({ length: n }, (_, i) => ({ label: i === 0 ? 'Learn the exercises' : 'Build', rir: i === 0 ? 4 : i < 3 ? 3 : 2, setChange: 0 }))
+    return Array.from({ length: n }, (_, i) => ({ label: i === 0 ? 'Learn the Exercises' : 'Build', rir: i === 0 ? 4 : i < 3 ? 3 : 2, setChange: 0 }))
   }
   const build = [4, 3, 2, 1]
   return Array.from({ length: n }, (_, i) => {
     const pos = i % 5
     return pos === 4
-      ? { label: 'Recovery week', rir: 5, setChange: -1, recovery: true }
-      : { label: pos === 0 ? 'Start of block' : 'Build', rir: build[pos], setChange: pos >= 2 ? 1 : 0 }
+      ? { label: 'Recovery Week', rir: 5, setChange: -1, recovery: true }
+      : { label: pos === 0 ? 'Start of Block' : 'Build', rir: build[pos], setChange: pos >= 2 ? 1 : 0 }
   })
 }
 

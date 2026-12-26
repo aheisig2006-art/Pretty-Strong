@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { Api, FullWorkout } from '../api/client'
 import type { Me } from '../api/types'
+import { titleCase } from '../training/title'
 
 // ---------------------------------------------------------------- app-wide state
 export interface AppState { api: Api; me: Me; reloadMe: () => Promise<void>; say: (text: string) => void; signOut: () => void; today: string }
@@ -76,7 +77,8 @@ export const Page = ({ title, back, children }: { title?: string; back?: [string
   </main>
 )
 export const Wait = ({ error }: { error?: string }) => <main><p className={error ? 'note stop' : 'soft'} role="status">{error ?? 'Loading…'}</p></main>
-export const Section = ({ title, side, children }: { title: string; side?: ReactNode; children: ReactNode }) => <section className="stack"><div className="row between"><h2>{title}</h2>{side}</div>{children}</section>
+/** Headings are in title case. Use asIs for a person's name. */
+export const Section = ({ title, side, asIs, children }: { title: string; side?: ReactNode; asIs?: boolean; children: ReactNode }) => <section className="stack"><div className="row between"><h2>{asIs ? title : titleCase(title)}</h2>{side}</div>{children}</section>
 export const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>
 
 export function Pick({ on, one, onClick, title, sub }: { on: boolean; one?: boolean; onClick: () => void; title: string; sub?: string }) {

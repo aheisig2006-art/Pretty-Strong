@@ -3,11 +3,19 @@ import type { AthleteInfo, Equip, SetLog } from '../src/training/types'
 import { BY_ID, LIBRARY } from '../src/training/library'
 import { estimateMinutes, forWeek, generatePlan, makeExercise, schedule } from '../src/training/generate'
 import { findRecords, nextTarget, previousSets, weightFor } from '../src/training/strength'
+import { titleCase } from '../src/training/title'
 import { advise, applyChange } from '../src/training/readiness'
 
 const gym: Equip[] = ['barbell', 'dumbbell', 'bench', 'machine', 'cable', 'band', 'pullupbar', 'dipbars']
 const plan = (info: AthleteInfo, extra = {}) => generatePlan({ info, ...extra })
 const all = (p: ReturnType<typeof plan>) => p.days.flatMap(d => d.exercises)
+
+describe('names', () => {
+  it('are in title case, keeping small words and typed capitals', () => {
+    expect(['barbell back squat', 'Push-up on a counter or wall', 'Full body A', 'Heel-to-toe stand', 'Barbell RDL', 'strength program', "women's day", 'day 1'].map(titleCase))
+      .toEqual(['Barbell Back Squat', 'Push-Up on a Counter or Wall', 'Full Body A', 'Heel-to-Toe Stand', 'Barbell RDL', 'Strength Program', "Women's Day", 'Day 1'])
+  })
+})
 
 describe('program generator', () => {
   it('never needs equipment the athlete lacks, for every setup', () => {

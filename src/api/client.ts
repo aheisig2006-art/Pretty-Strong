@@ -1,13 +1,22 @@
-import type { AthleteInfo, Change, Color, Health, Prescribed, SetLog, Workout } from '../training/types'
+import type { AthleteInfo, Change, Color, Health, Plan, Prescribed, SetLog, Workout } from '../training/types'
 import type { Answers } from '../training/readiness'
 import { schedule } from '../training/generate'
 import { addDays } from '../training/strength'
+import { titleCase } from '../training/title'
 import type { Asking, AthleteDetail, AthleteRow, Checkin, CoachRow, Me, Program } from './types'
 import { REMOVE, type Data, type Op, type Store } from './store'
 
 export const cleanCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '')
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('')
 
+
+const named = <T extends { name: string }>(x: T): T => ({ ...x, name: titleCase(x.name) })
+/** Names saved before title case, or typed in lower case, still read "Back Squat" everywhere. */
+const tidyPlan = (p: Plan): Plan => ({ ...p, days: p.days.map(d => ({ ...d, title: titleCase(d.title), exercises: d.exercises.map(named) })) })
+const tidyWorkout = (w: FullWorkout): FullWorkout => ({
+  ...w, title: titleCase(w.title), programName: w.programName && titleCase(w.programName), prescription: w.prescription.map(named),
+  logs: Object.fromEntries(Object.entries(w.logs ?? {}).map(([k, l]) => [k, named(l)])),
+})
 /** Firestore refuses undefined, so leave those out. */
 const clean = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 const logKey = (l: Pick<SetLog, 'key' | 'kind' | 'setNo'>) => `${l.key}_${l.kind}_${l.setNo}`
@@ -30,7 +39,7 @@ export function createApi(store: Store) {
     void store.commit(ops).catch(e => failures.forEach(f => f(e))).finally(() => tell(-1))
   }
   const wPath = (id: string, athlete = me) => `users/${athlete}/workouts/${id}`
-  const asWorkouts = (d: Data[]) => (d as unknown as FullWorkout[]).sort((a, b) => a.date.localeCompare(b.date) || a.week - b.week)
+  const asWorkouts = (d: Data[]) => (d as unknown as FullWorkout[]).map(tidyWorkout).sort((a, b) => a.date.localeCompare(b.date) || a.week - b.week)
 
   const codesOf = async (coach: string) => (await store.list('codes', [['coachId', '==', coach]])).map(c => String(c.id))
   const freeCode = async (raw: string) => {
@@ -151,19 +160,20 @@ export function createApi(store: Store) {
         id, name: String(u?.name || link.athleteName || 'New athlete'), info: (u?.info ?? {}) as AthleteInfo, onboarded: !!u?.onboarded,
         health: health ? ({ items: health.items, notes: health.notes } as Health) : null, shareHealth: !!link.shareHealth, shareRecovery: !!link.shareRecovery,
         extraRest: Number(link.extraRest), adjustMode: link.adjustMode as 'athlete' | 'coach', notes: String(notes?.body ?? ''),
-        programs: (programs as unknown as (Program & { createdAt: string })[]).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), checkins,
+        programs: (programs as unknown as Program[]).map(p => ({ ...named(p), plan: tidyPlan(p.plan) })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), checkins,
       }
     },
     saveNote: (athlete: string, body: string) => store.commit([{ type: 'set', path: `coachNotes/${me}/athletes/${athlete}`, data: { body } }]),
     setOptions: (athlete: string, extraRest: number, adjustMode: string) => store.commit([{ type: 'update', path: `coaching/${athlete}`, data: { extraRest, adjustMode } }]),
-    saveProgram: (athlete: string, p: Program) => store.commit([{ type: 'set', path: `users/${athlete}/programs/${p.id}`, data: clean({ name: p.name, status: p.status, startDate: p.startDate, createdAt: p.createdAt, plan: p.plan }) }]),
+    saveProgram: (athlete: string, p: Program) => store.commit([{ type: 'set', path: `users/${athlete}/programs/${p.id}`, data: clean({ name: titleCase(p.name), status: p.status, startDate: p.startDate, createdAt: p.createdAt, plan: tidyPlan(p.plan) }) }]),
     deleteDraft: (athlete: string, id: string) => store.commit([{ type: 'delete', path: `users/${athlete}/programs/${id}` }]),
 
     /**
      * Puts a program on the athlete's calendar. Anything started, finished,
      * skipped or in the past is left exactly as it was.
      */
-    async assign(athlete: string, p: Program, start: string, today: string) {
+    async assign(athlete: string, given: Program, start: string, today: string) {
+      const p = { ...named(given), plan: tidyPlan(given.plan) }
       const [workouts, programs] = await Promise.all([store.list(`users/${athlete}/workouts`), store.list(`users/${athlete}/programs`)])
       const old = asWorkouts(workouts)
       const keep = new Set(old.filter(w => w.status !== 'scheduled' || w.date < today).map(w => w.id))
@@ -183,7 +193,7 @@ export function createApi(store: Store) {
       return next.length
     },
     updateWorkout: (athlete: string, id: string, title: string, notes: string, date: string, prescription: Prescribed[]) =>
-      store.commit([{ type: 'update', path: wPath(id, athlete), data: { title, notes, date, prescription: clean(prescription) } }]),
+      store.commit([{ type: 'update', path: wPath(id, athlete), data: { title: titleCase(title), notes, date, prescription: clean(prescription) } }]),
     decide: (athlete: string, id: string, approve: boolean, change: Change | null) =>
       store.commit([{ type: 'update', path: wPath(id, athlete), data: { suggestionStatus: approve ? 'used' : 'declined', ...(change ? { suggestion: change } : {}) } }]),
 

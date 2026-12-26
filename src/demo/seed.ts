@@ -42,8 +42,8 @@ export async function seed(db: MemoryDb) {
   await join(JAMIE, 'Jamie Fox', jamie, { items: [], notes: '' }, false)
   await join(PAT, 'Pat Rivera', pat, { items: [{ key: 'joint_pain', kind: 'limitation' }], notes: 'Left knee aches on stairs.' }, true)
 
-  await train(JAMIE, 'Strength foundations', jamie, 35, 0.97)
-  await train(PAT, 'Strong and steady', pat, 21, 1, true)
+  await train(JAMIE, 'Strength Foundations', jamie, 35, 0.97)
+  await train(PAT, 'Strong and Steady', pat, 21, 1, true)
   await coach.saveNote(JAMIE, 'Squat depth improved a lot in week 3. Keep an eye on bar path when the bench gets heavy.')
 
   async function train(who: string, name: string, info: AthleteInfo, daysBack: number, luck: number, knee = false) {

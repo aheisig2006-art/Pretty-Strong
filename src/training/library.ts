@@ -1,11 +1,12 @@
 import type { Avoid, Equip, Exercise, Muscle, Pattern } from './types'
+import { titleCase } from './title'
 
 // The exercise list started from The System's library and was extended with
 // bands, balance, mobility and short plain-language instructions.
 
 type Opt = Partial<Pick<Exercise, 'timed' | 'perSide' | 'bodyweight' | 'level' | 'compound'>> & { also?: Muscle[]; stress?: Avoid[] }
 const ex = (id: string, name: string, pattern: Pattern, main: Muscle, needs: Equip[], how: string, o: Opt = {}): Exercise => ({
-  id, name, pattern, muscles: [main, ...(o.also ?? [])], needs, level: o.level ?? 1, compound: o.compound ?? false,
+  id, name: titleCase(name), pattern, muscles: [main, ...(o.also ?? [])], needs, level: o.level ?? 1, compound: o.compound ?? false,
   timed: o.timed, perSide: o.perSide, bodyweight: o.bodyweight, stress: o.stress ?? [], how,
 })
 const C = { compound: true }
@@ -117,7 +118,7 @@ export const LIBRARY: Exercise[] = [
 export const BY_ID: Record<string, Exercise> = Object.fromEntries(LIBRARY.map(e => [e.id, e]))
 
 export const MUSCLES: Record<Muscle, string> = {
-  chest: 'Chest', back: 'Back', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', quads: 'Front of thighs', hamstrings: 'Back of thighs',
+  chest: 'Chest', back: 'Back', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', quads: 'Quads', hamstrings: 'Hamstrings',
   glutes: 'Glutes', calves: 'Calves', core: 'Core', balance: 'Balance', mobility: 'Mobility',
 }
 
