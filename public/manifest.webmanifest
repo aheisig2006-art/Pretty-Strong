@@ -1,2 +1,2 @@
-{ "name": "Training and Coaching", "description": "Strength training with your coach.", "short_name": "Training", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#14181a", "theme_color": "#0f1214",
+{ "name": "Pretty Strong", "description": "Strong looks good on you.", "short_name": "Pretty Strong", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#151517", "theme_color": "#000000",
   "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }] }

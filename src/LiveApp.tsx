@@ -3,6 +3,7 @@ import { authMessage, db, leave, onUser, resetPassword, signInEmail, signInGoogl
 import { firestoreStore, type Store } from './api/store'
 import { Shell } from './Shell'
 import { Field, Wait } from './ui/kit'
+import { Mark, Wordmark } from './ui/Logo'
 import { installed, isApple } from './ui/install'
 
 export function LiveApp() {
@@ -27,8 +28,8 @@ function SignIn() {
   }
   const word = { in: 'Sign in', up: 'Create account', reset: 'Send reset link' }[mode]
   return (
-    <main className="stack wide" style={{ maxWidth: 460, paddingTop: 48 }}>
-      <div><h1>Training and Coaching</h1><p className="soft">Your workouts, your coach and your progress in one place.</p></div>
+    <main className="stack wide" style={{ maxWidth: 460, paddingTop: 36 }}>
+      <div className="brand"><Mark size={64} /><h1><Wordmark /></h1><p>Strong looks good on you.</p></div>
       {mode !== 'reset' && <button className="btn big full" disabled={busy} onClick={() => run(signInGoogle)}>Continue with Google</button>}
       {mode !== 'reset' && installed && isApple && <p className="soft">If the Google window does not bring you back here, use email and a password instead.</p>}
       <form className="card stack" onSubmit={submit}>

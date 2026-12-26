@@ -1,9 +1,9 @@
-# Training and Coaching
+# Pretty Strong
 
-A strength training app that connects coaches with their athletes. Phone first, installable, and works without signal during a workout.
+"Strong looks good on you." A strength training app for a private group of women and their coaches. Phone first, installable, and works without signal during a workout.
 
-- **App:** https://aheisig2006-art.github.io/Training-and-Coaching/
-- **Demo with made-up people:** https://aheisig2006-art.github.io/Training-and-Coaching/demo/
+- **App:** https://aheisig2006-art.github.io/Pretty-Strong/
+- **Demo with made-up people:** https://aheisig2006-art.github.io/Pretty-Strong/demo/
 
 ## Work on it
 

@@ -52,7 +52,7 @@ function YourCode({ first }: { first: boolean }) {
     {choosing && <CodeSheet title="Your code" coach={me} action="Use this code" onClose={() => setChoosing(false)} save={async c => { await api.setCode(me, c); await reload() }} />}</>
     : <p className="card">You do not have a code yet. Ask the app's owner to give you one.</p>
   const url = `${location.origin}${location.pathname}#join-${code}`
-  const text = `Train with me on Training and Coaching. Open this link and sign up: ${url} If it asks for a code, type ${code}.`
+  const text = `Train with me on Pretty Strong. Open this link and sign up: ${url} If it asks for a code, type ${code}.`
   const send = async () => {
     if (navigator.share) { try { await navigator.share({ text }) } catch { /* they closed the share menu */ } return }
     try { await navigator.clipboard.writeText(text); say('Invitation copied. Paste it into a message.') } catch { say(`Tell them to type ${code}`) }

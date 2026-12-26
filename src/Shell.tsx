@@ -6,6 +6,7 @@ import { localDay } from './training/strength'
 import { Ctx, Icon, Wait, go, message, useRoute } from './ui/kit'
 import { AthleteApp } from './athlete/AthleteApp'
 import { applyColor } from './ui/look'
+import { Mark, Wordmark } from './ui/Logo'
 import { InstallPopup } from './ui/Options'
 import { Onboarding } from './athlete/Onboarding'
 import { CoachApp } from './coach/CoachApp'
@@ -42,7 +43,7 @@ export function Shell({ store, suggestedName, signOut }: { store: Store; suggest
   const leave = async () => { try { await signOut() } catch (e) { say(message(e)) } }
   const state = { api, me, reloadMe, say, signOut: leave, today }
 
-  const header = <header className="top"><div className="in"><b className="grow">Training and Coaching</b>
+  const header = <header className="top"><div className="in"><span className="row grow"><Mark size={22} /><Wordmark /></span>
       {!online ? <span className="small">Offline. Still saving.</span> : pending > 0 && <span className="small">Saving…</span>}
       {canCoach && !coaching && <button onClick={() => go('athletes')}>Coaching</button>}</div></header>
   if (!coaching && !me.onboarded) return (

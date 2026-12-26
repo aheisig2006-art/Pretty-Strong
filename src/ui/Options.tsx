@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Icon, Section, Sheet, useAction, useApp } from './kit'
-import { COLORS, applyColor } from './look'
+import { COLORS, applyColor, colorOf } from './look'
 import { chromeLink, install, installed, isAndroid, isApple, isBrave, useInstallPrompt } from './install'
 
 export function ColorChoice() {
   const { api, me, reloadMe } = useApp()
   const { busy, run } = useAction()
-  const now = me.info.color ?? 'green'
+  const now = colorOf(me.info.color)
   return <Section title="App color"><div className="swatches" role="radiogroup" aria-label="App color">
     {COLORS.map(([id, name, hex]) => <button key={id} role="radio" aria-checked={id === now} disabled={busy} onClick={async () => {
       applyColor(id)
