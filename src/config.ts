@@ -14,6 +14,9 @@ const live: FirebaseOptions | null = {
   appId: '1:360252273781:web:7b143f4bdf76ed774af43c',
 }
 
+/** The public half of the key that signs notifications. Firebase keeps the private half. */
+export const pushKey = 'BKK-pgNW9c6ExWuxMkqkyHu_mOp3-ni45tPvae048qvijWiyn5jFHQTMEyDpFtMyEbnXt5lpneQ4U3EQ5_Vdi0Q'
+
 /** `npm run dev:emulators` uses a local stand-in for Firebase, so testing never touches real accounts. */
 export const useEmulators = import.meta.env.MODE === 'emulators'
 export const firebaseConfig: FirebaseOptions | null = useEmulators ? { apiKey: 'demo', projectId: 'demo-training', authDomain: 'localhost' } : live

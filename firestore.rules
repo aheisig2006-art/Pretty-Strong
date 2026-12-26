@@ -144,6 +144,12 @@ service cloud.firestore {
             && n.name is string && n.name.size() <= 80 && n.about is string && n.about.size() <= 80 && n.at is string && n.at.size() <= 40;
         }
       }
+      // The devices this person gets notifications on. Only they and the server can see them.
+      match /push/{token} {
+        allow read, delete: if signedIn() && uid == me();
+        allow create, update: if signedIn() && uid == me() && token.size() <= 600
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at is string && request.resource.data.at.size() <= 40;
+      }
       match /checkins/{id} {
         allow read: if signedIn() && (uid == me() || (coaches(uid) && link(uid).shareRecovery == true));
         allow create, delete: if signedIn() && uid == me();

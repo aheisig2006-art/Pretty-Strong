@@ -222,6 +222,13 @@ describe('training', () => {
     await A.coach1.decide('ann', last.id, true, null)
     expect((await workouts('ann')).find(w => w.id === last.id)!.suggestionStatus).toBe('used')
   })
+  it('only the person can see or change the devices they get notifications on', async () => {
+    await A.ann.addDevice('t1'); await A.ann.addDevice('t2', 't1')
+    expect((await S.ann.list('users/ann/push')).map(d => d.id)).toEqual(['t2'])
+    for (const who of ['coach1', 'owner', 'eve'] as const) { await denied(S[who].list('users/ann/push')); await denied(set(who, 'users/ann/push/mine', { at: 'x' })) }
+    await denied(set('ann', 'users/ann/push/t3', { at: 'x', more: 'y' }))
+    await A.ann.removeDevice('t2'); expect(await S.ann.list('users/ann/push')).toEqual([])
+  })
   it('leaving a coach, or the owner removing one, ends access at once', async () => {
     await A.ann.saveCycle(await A.ann.me(), { on: true, share: 'phase', periods: [{ start: '2025-12-20' }] }, TODAY)
     await A.ann.endCoaching()

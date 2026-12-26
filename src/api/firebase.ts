@@ -3,7 +3,7 @@ import {
   connectAuthEmulator, createUserWithEmailAndPassword, getAuth, GoogleAuthProvider, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, type User,
 } from 'firebase/auth'
 import { clearIndexedDbPersistence, connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, waitForPendingWrites } from 'firebase/firestore'
-import { firebaseConfig, useEmulators } from '../config'
+import { firebaseConfig, pushKey, useEmulators } from '../config'
 
 const app = initializeApp(firebaseConfig!)
 const auth = getAuth(app)
@@ -16,6 +16,16 @@ export const signInGoogle = () => { const p = new GoogleAuthProvider(); p.setCus
 export const signInEmail = (email: string, password: string) => signInWithEmailAndPassword(auth, email, password)
 export const signUpEmail = (email: string, password: string) => createUserWithEmailAndPassword(auth, email, password)
 export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email)
+
+/** This device's address for notifications. */
+export async function pushToken() {
+  const { getMessaging, getToken } = await import('firebase/messaging')
+  return getToken(getMessaging(app), { vapidKey: pushKey, serviceWorkerRegistration: await navigator.serviceWorker.ready })
+}
+export async function dropPushToken() {
+  const { deleteToken, getMessaging } = await import('firebase/messaging')
+  await deleteToken(getMessaging(app))
+}
 
 /** Signs out and wipes this phone's copy, so the next person on it sees nothing. */
 export async function leave() {

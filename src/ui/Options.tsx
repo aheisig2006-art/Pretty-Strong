@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon, Section, Sheet, useAction, useApp } from './kit'
 import { COLORS, applyColor, colorOf } from './look'
+import { pushState, turnOffPush, turnOnPush, usePushState } from './push'
 import { chromeLink, install, installed, isAndroid, isAndroidChrome, isApple, isBrave, isEdge, isFirefox, isMacSafari, isWindows, useInstallPrompt } from './install'
 
 export function ColorChoice() {
@@ -71,6 +72,32 @@ function HowToInstall({ done }: { done?: () => void }) {
 
 /** Always available in Profile and Settings, until it is installed. */
 export const Install = () => (__DEMO__ || installed ? null : <Section title="Get the app"><div className="card stack"><HowToInstall /></div></Section>)
+
+/** Notifications on this device, for Profile and Settings. */
+export function Notifications() {
+  const { api, me } = useApp()
+  const { busy, run } = useAction()
+  const [state, check] = usePushState()
+  if (state === 'none') return null
+  return <Section title="Notifications"><div className="card stack">
+    {state === 'on' ? <><p><strong>On</strong> for this device.</p><button className="btn full" disabled={busy} onClick={async () => { await run(() => turnOffPush(api), 'Notifications are off'); check() }}>Turn Off</button></>
+      : state === 'off' ? <><p>{pushText(me.isCoach)}</p><button className="btn main big full" disabled={busy} onClick={async () => { await run(() => turnOnPush(api), 'Notifications are on'); check() }}>Turn On Notifications</button></>
+        : state === 'install' ? <p>Put the app on your home screen first. Then open it from there to turn these on.</p>
+          : <p>Notifications are blocked. Allow them for Pretty Strong in your {isAndroid || isApple ? "phone's" : "browser's"} settings, then come back.</p>}</div></Section>
+}
+const pushText = (coach: boolean) => (coach ? 'Know when someone wants to join, skips a workout or needs you.' : 'Know when your coach changes your plan, and when you have a workout that day.')
+
+const PUSH_KEY = 'pretty-strong-push-asked'
+/** Asks once, in the installed app. Everyone else finds it in Profile or Settings. */
+export function PushPopup() {
+  const { api, me } = useApp()
+  const { busy, run } = useAction()
+  const [open, setOpen] = useState(() => { try { return installed && pushState() === 'off' && !localStorage.getItem(PUSH_KEY) } catch { return false } })
+  if (!open) return null
+  const close = () => { setOpen(false); try { localStorage.setItem(PUSH_KEY, '1') } catch { /* storage blocked: it asks again next time */ } }
+  return <Sheet title="Turn On Notifications?" onClose={close}><p>{pushText(me.isCoach)}</p>
+    <button className="btn main big full" disabled={busy} onClick={async () => { await run(() => turnOnPush(api), 'Notifications are on'); close() }}>Turn On</button><button className="btn full" onClick={close}>Not now</button></Sheet>
+}
 
 const KEY = 'pretty-strong-install-asked'
 /** What was closed in the last week: "steps", or "button" if one tap would have done it. */

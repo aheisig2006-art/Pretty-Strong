@@ -20,3 +20,20 @@ self.addEventListener('fetch', e => {
     } catch (err) { if (saved) return saved; throw err }
   })())
 })
+
+// Notifications. iPhones require that every one that arrives is shown.
+self.addEventListener('push', e => {
+  let d = {}
+  try { d = e.data.json().data ?? {} } catch { /* shown without details */ }
+  e.waitUntil(self.registration.showNotification(d.title || 'Pretty Strong', { body: d.body || '', tag: d.tag || undefined, icon: './icon-192.png', data: { screen: d.screen || 'notices' } }))
+})
+self.addEventListener('notificationclick', e => {
+  e.notification.close()
+  const url = new URL('./#' + encodeURIComponent(e.notification.data?.screen ?? 'notices'), self.registration.scope).href
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window' })).find(c => c.url.startsWith(self.registration.scope) && !c.url.includes('/demo/'))
+    if (!open) return self.clients.openWindow(url)
+    await open.focus()
+    return open.navigate(url)
+  })())
+})

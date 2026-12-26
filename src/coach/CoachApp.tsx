@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { cleanCode } from '../api/client'
 import type { Asking, CoachRow, Program } from '../api/types'
 import { Confirm, Field, Page, Section, Sheet, Wait, day, go, plural, useAction, useApp, useLoad, useWhileWaiting } from '../ui/kit'
-import { ColorChoice, Install } from '../ui/Options'
+import { ColorChoice, Install, Notifications } from '../ui/Options'
 import { AthletePage } from './AthletePage'
 import { ProgramEditor, WorkoutEditor } from './ProgramEditor'
 
@@ -101,6 +101,7 @@ function Settings() {
       {coaches.error && <p className="note stop">{coaches.error}</p>}
       <div className="list">{(coaches.data ?? []).map(c => <div key={c.id} style={{ flexWrap: 'wrap' }}><span className="most"><span className="strong">{c.name || 'Coach'}{c.id === me.id && ' (you)'}</span><br /><span className="soft">{c.code ? `Code ${c.code}` : 'No code yet'}</span></span>
         <span className="row"><button className="btn small" onClick={() => setCoding(c)}>Change code</button>{c.id !== me.id && <button className="btn small danger" onClick={() => setRemoving(c)}>Remove</button>}</span></div>)}</div></Section>}
+    <Notifications />
     <ColorChoice />
     <Install />
     <button className="btn full" onClick={() => go('today')}>My own training</button>

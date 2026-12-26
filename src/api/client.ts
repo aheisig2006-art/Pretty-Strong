@@ -114,6 +114,10 @@ export function createApi(store: Store) {
       const ops: Op[] = [...list.slice(0, 60).filter(n => !n.read).map((n): Op => ({ type: 'update', path: `users/${me}/inbox/${n.id}`, data: { read: true } })), ...list.slice(60).map((n): Op => ({ type: 'delete', path: `users/${me}/inbox/${n.id}` }))]
       if (ops.length) await store.commit(ops)
     },
+    /** Lets this device get notifications, in place of its old address if that changed. */
+    addDevice: (token: string, old?: string) => store.commit([
+      { type: 'set', path: `users/${me}/push/${token}`, data: { at: new Date().toISOString() } }, ...(old ? [{ type: 'delete', path: `users/${me}/push/${old}` } as Op] : [])]),
+    removeDevice: (token: string) => store.commit([{ type: 'delete', path: `users/${me}/push/${token}` }]),
     tellCoach(who: Me, kind: NoticeKind, about = '') {
       if (kind === 'unwell' && !who.coaching?.shareRecovery) return
       tell(who.coaching?.coachId, who.name, kind, about)

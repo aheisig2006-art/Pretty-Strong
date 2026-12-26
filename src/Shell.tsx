@@ -7,7 +7,8 @@ import { Ctx, Icon, Wait, go, message, useApp, useRoute } from './ui/kit'
 import { AthleteApp } from './athlete/AthleteApp'
 import { applyColor } from './ui/look'
 import { Mark, Wordmark } from './ui/Logo'
-import { InstallPopup } from './ui/Options'
+import { InstallPopup, PushPopup } from './ui/Options'
+import { turnOffPush, useKeepPush } from './ui/push'
 import { Bell, NoticesPage, useNotices } from './ui/Notices'
 import { Onboarding } from './athlete/Onboarding'
 import { CoachApp } from './coach/CoachApp'
@@ -29,6 +30,7 @@ export function Shell({ store, suggestedName, signOut }: { store: Store; suggest
   useEffect(() => { void reloadMe() }, [reloadMe])
   useEffect(() => { if (me) applyColor(me.info.color) }, [me])
   useEffect(() => { if (me) api.refreshCycle(me, today) }, [api, me, today])
+  useKeepPush(api)
   useEffect(() => api.onPending(setPending), [api])
   useEffect(() => api.onSaveError(e => say(`That did not save. ${message(e)}`)), [api, say])
   useEffect(() => {
@@ -43,7 +45,7 @@ export function Shell({ store, suggestedName, signOut }: { store: Store; suggest
   const screen = route.split('-')[0]
   // Notices belong to both sides, so a coach stays on the coach side while reading them.
   const coaching = canCoach && (COACH_SCREENS.includes(screen) || !route || screen === 'join' || screen === 'notices')
-  const leave = async () => { try { await signOut() } catch (e) { say(message(e)) } }
+  const leave = async () => { try { await turnOffPush(api).catch(() => {}); await signOut() } catch (e) { say(message(e)) } }
   const state = { api, me, reloadMe, say, signOut: leave, today }
 
   return <Ctx.Provider value={state}><Screens {...{ route, screen, coaching, canCoach, online, pending, toast, suggestedName }} /></Ctx.Provider>
@@ -67,6 +69,7 @@ function Screens({ route, screen, coaching, canCoach, online, pending, toast, su
       {screen === 'notices' ? <NoticesPage list={list} /> : coaching ? <CoachApp route={!route || screen === 'join' ? 'athletes' : route} /> : <AthleteApp route={route || 'today'} />}
       {!full && <nav className="nav" aria-label="Main"><div className="in">{tabs.map(([id, text]) => <a key={id} href={'#' + id} onClick={() => window.scrollTo(0, 0)} aria-current={current === id ? 'page' : undefined}><Icon name={id} />{text}</a>)}</div></nav>}
       {!full && <InstallPopup />}
+      {!full && <PushPopup />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </>
   )
