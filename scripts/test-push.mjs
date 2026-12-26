@@ -14,7 +14,7 @@ for (const owner of (await db.collection('roles').where('owner', '==', true).get
   for (const d of devices) {
     const answer = await getMessaging().send({
       token: d.id,
-      data: { title: 'Test from Pretty Strong', body: 'If you can read this, notifications work.', screen: 'notices', tag: 'test' },
+      data: { title: 'Pretty Strong Test', body: 'Testing. If you see this with the app closed, notifications work.', screen: 'notices', tag: 'test' },
       webpush: { headers: { Urgency: 'high', TTL: '43200' } },
     }).then(() => 'accepted', e => `refused: ${e.code} ${e.message}`)
     console.log(`Signed up or checked ${d.get('at')}: ${answer}`)
