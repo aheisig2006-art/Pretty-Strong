@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:demo": "vite --mode demo",
+    "dev:emulators": "firebase emulators:exec --project demo-training \"vite --mode emulators\"",
     "build": "tsc --noEmit && vite build",
     "build:demo": "tsc --noEmit && vite build --mode demo --outDir dist-demo",
     "test": "firebase emulators:exec --only firestore --project demo-training \"vitest run\""

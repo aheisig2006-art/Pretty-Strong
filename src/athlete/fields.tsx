@@ -1,0 +1,84 @@
+import type { AthleteInfo, Equip, Experience, Goal, Health, HealthItem } from '../training/types'
+import { EQUIPMENT } from '../training/library'
+import { Chips, Field, Pick, WEEKDAYS } from '../ui/kit'
+
+export const EXPERIENCE: [Experience, string, string][] = [
+  ['none', 'Complete beginner', 'Little or no strength training'],
+  ['some', 'Some experience', 'Familiar with exercises from school, sports, camps or occasional gym visits'],
+  ['beginner', 'Beginner lifter', 'Some lifting, but not on a steady plan'],
+  ['intermediate', 'Intermediate lifter', 'Consistently followed structured programs'],
+  ['advanced', 'Advanced lifter', 'Long experience with programming, progression and technique'],
+]
+export const GOALS: [Goal, string][] = [
+  ['strength', 'Become stronger'], ['muscle', 'Build muscle'], ['physique', 'Improve physique or muscle definition'], ['general', 'Improve general fitness'],
+  ['independence', 'Maintain strength and independence'], ['longevity', 'Support healthy aging and longevity'], ['balance', 'Improve balance and stability'],
+  ['mobility', 'Improve mobility and flexibility'], ['athletic', 'Improve athletic performance'], ['bodyweight', 'Improve bodyweight strength'], ['confidence', 'Develop confidence in the gym'],
+]
+export const BENCHMARKS: [string, string, boolean][] = [['squat', 'Squat', true], ['bench', 'Bench press', true], ['deadlift', 'Deadlift', true], ['ohp', 'Overhead press', true], ['pullup', 'Pull-ups', false], ['pushup', 'Push-ups', false], ['dip', 'Dips', false]]
+export const HEALTH: [string, string, HealthItem['kind'], string][] = [
+  ['pots', 'POTS', 'diagnosed', 'Diagnosed by a doctor'], ['anemia', 'Low iron or anemia', 'diagnosed', 'Diagnosed by a doctor'],
+  ['dizziness', 'Dizziness or lightheadedness', 'symptom', 'Something I notice'], ['heart_rate', 'Heart-rate sensitivity', 'symptom', 'Something I notice'],
+  ['injury', 'Previous injury', 'limitation', 'Add details below'], ['joint_pain', 'Joint pain or limited movement', 'limitation', 'Add details below'],
+  ['restriction', 'Exercises I was told to avoid', 'limitation', 'Add details below'], ['other', 'Something else', 'limitation', 'Add details below'],
+]
+export const KIND = { diagnosed: 'Diagnosed', symptom: 'Self-reported', limitation: 'Limitation' }
+export const healthLabel = (k: string) => HEALTH.find(h => h[0] === k)?.[1] ?? k
+
+type Set = (patch: Partial<AthleteInfo>) => void
+const num = (s: string) => { const n = parseInt(s.replace(/\D/g, ''), 10); return isFinite(n) ? n : undefined }
+
+export function Basics({ info, set }: { info: AthleteInfo; set: Set }) {
+  const ft = info.heightIn !== undefined ? Math.floor(info.heightIn / 12) : undefined, inch = info.heightIn !== undefined ? info.heightIn % 12 : undefined
+  return <>
+    <Field label="Age (optional)"><input inputMode="numeric" value={info.age ?? ''} onChange={e => set({ age: num(e.target.value) })} /></Field>
+    <fieldset><legend>Height (optional)</legend><div className="two">
+      <select aria-label="Feet" value={ft ?? ''} onChange={e => set({ heightIn: e.target.value ? +e.target.value * 12 + (inch ?? 0) : undefined })}><option value="">Feet</option>{[3, 4, 5, 6, 7].map(n => <option key={n} value={n}>{n} ft</option>)}</select>
+      <select aria-label="Inches" disabled={ft === undefined} value={inch ?? ''} onChange={e => set({ heightIn: (ft ?? 5) * 12 + +e.target.value })}><option value="">Inches</option>{Array.from({ length: 12 }, (_, n) => <option key={n} value={n}>{n} in</option>)}</select>
+    </div></fieldset>
+    <Field label="Bodyweight in pounds (optional)"><input inputMode="numeric" value={info.bodyweight ?? ''} onChange={e => set({ bodyweight: num(e.target.value) })} /></Field>
+  </>
+}
+export const ExperienceField = ({ info, set }: { info: AthleteInfo; set: Set }) =>
+  <div className="stack" role="radiogroup" aria-label="Experience">{EXPERIENCE.map(([v, t, s]) => <Pick key={v} one on={info.experience === v} onClick={() => set({ experience: v })} title={t} sub={s} />)}</div>
+export function GoalsField({ info, set }: { info: AthleteInfo; set: Set }) {
+  const g = info.goals ?? []
+  return <div className="stack">{GOALS.map(([v, t]) => <Pick key={v} on={g.includes(v)} onClick={() => set({ goals: g.includes(v) ? g.filter(x => x !== v) : [...g, v] })} title={t} />)}
+    <Field label="Anything else? (optional)"><input value={info.otherGoal ?? ''} onChange={e => set({ otherGoal: e.target.value })} /></Field></div>
+}
+export const ScheduleFields = ({ info, set }: { info: AthleteInfo; set: Set }) => <>
+  <Chips label="How many days a week?" options={[1, 2, 3, 4, 5].map(n => [n, String(n)])} value={[info.daysPerWeek ?? 3]} onChange={([n]) => set({ daysPerWeek: n })} />
+  <Chips label="How long can each workout be?" options={[20, 30, 45, 60, 90].map(n => [n, `${n} min`])} value={[info.minutes ?? 45]} onChange={([n]) => set({ minutes: n })} />
+  <Chips many label="Which days suit you? (optional)" options={WEEKDAYS.map((d, i) => [i, d])} value={info.weekdays ?? []} onChange={v => set({ weekdays: v })} />
+</>
+export const EquipmentFields = ({ info, set }: { info: AthleteInfo; set: Set }) => {
+  const e = info.equipment ?? [], all = Object.keys(EQUIPMENT) as Equip[]
+  return <>
+    <div className="row wrap"><button type="button" className="btn small" onClick={() => set({ equipment: all })}>I use a full gym</button><button type="button" className="btn small" onClick={() => set({ equipment: [] })}>I have no equipment</button></div>
+    <div className="stack">{all.map(k => <Pick key={k} on={e.includes(k)} onClick={() => set({ equipment: e.includes(k) ? e.filter(x => x !== k) : [...e, k] })} title={EQUIPMENT[k]} />)}</div>
+    <Field label="Exercises you love or dislike (optional)"><textarea value={info.preferences ?? ''} onChange={x => set({ preferences: x.target.value })} /></Field>
+  </>
+}
+export const BenchmarkFields = ({ info, set }: { info: AthleteInfo; set: Set }) => {
+  const b = info.benchmarks ?? {}
+  const put = (k: string, patch: { weight?: number; reps?: number }) => {
+    const next = { ...b, [k]: { ...b[k], ...patch } as { weight?: number; reps: number } }
+    if (!next[k].weight && !next[k].reps) delete next[k]
+    set({ benchmarks: next })
+  }
+  return <div className="stack">{BENCHMARKS.map(([k, t, w]) => <div className="card stack tight" key={k}><h3>{t}</h3><div className="two">
+    {w && <Field label="Pounds"><input inputMode="numeric" placeholder="Not sure" value={b[k]?.weight ?? ''} onChange={e => put(k, { weight: num(e.target.value) })} /></Field>}
+    <Field label="Reps"><input inputMode="numeric" placeholder="Not sure" value={b[k]?.reps ?? ''} onChange={e => put(k, { reps: num(e.target.value) })} /></Field></div></div>)}</div>
+}
+export function HealthFields({ health, set }: { health: Health; set: (h: Health) => void }) {
+  const has = (k: string) => health.items.some(i => i.key === k)
+  return <>
+    <div className="stack">{HEALTH.map(([k, t, kind, sub]) => <Pick key={k} on={has(k)} title={t} sub={sub} onClick={() => set({ ...health, items: has(k) ? health.items.filter(i => i.key !== k) : [...health.items, { key: k, kind }] })} />)}
+      <Pick on={!health.items.length && !health.notes} title="None" onClick={() => set({ items: [], notes: '' })} /></div>
+    <Field label="Details (optional)" hint="For example: left knee aches on stairs, or my doctor said no jumping."><textarea value={health.notes} onChange={e => set({ ...health, notes: e.target.value })} /></Field>
+  </>
+}
+export const Sharing = ({ coach, recovery, health, onChange }: { coach: string; recovery: boolean; health: boolean; onChange: (recovery: boolean, health: boolean) => void }) => <div className="stack">
+  <p>{coach} will see your workouts, results, goals and basic details. You choose the rest, and you can change it at any time.</p>
+  <Pick on={recovery} onClick={() => onChange(!recovery, health)} title="Share my check-ins" sub="Sleep, energy, soreness, stress and any symptoms you report before a workout" />
+  <Pick on={health} onClick={() => onChange(recovery, !health)} title="Share my health information" sub="Conditions, symptoms and injuries, so your program can account for them" />
+</div>

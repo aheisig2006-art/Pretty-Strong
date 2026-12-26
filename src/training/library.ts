@@ -23,7 +23,7 @@ export const LIBRARY: Exercise[] = [
   ex('band_squat', 'Band squat', 'squat', 'quads', ['band'], 'Stand on the band and hold the ends at your shoulders. Sit down, then stand up against the band.', { ...C, ...BW, also: ['glutes'], stress: ['knee', 'standing'] }),
   // Single leg
   ex('db_split_squat', 'Dumbbell split squat', 'lunge', 'quads', ['dumbbell'], 'Take a long step and stay there. Lower your back knee toward the floor, then push up. Finish one side, then switch.', { ...C, perSide: true, level: 2, also: ['glutes'], stress: ['knee', 'standing'] }),
-  ex('step_up', 'Step-up', 'lunge', 'quads', [], 'Step onto a low, steady step with your whole foot. Stand tall, then step down slowly. Hold a rail if you need to.', { ...C, ...BW, perSide: true, also: ['glutes'], stress: ['standing'] }),
+  ex('step_up', 'Step-up', 'lunge', 'quads', [], 'Step onto a low, steady step with your whole foot. Stand tall, then step down slowly. Hold a rail if you need to.', { ...C, ...BW, perSide: true, also: ['glutes'], stress: ['standing', 'knee'] }),
   ex('reverse_lunge', 'Reverse lunge', 'lunge', 'quads', [], 'Step back, lower your back knee toward the floor, then return to standing.', { ...C, ...BW, perSide: true, level: 2, also: ['glutes'], stress: ['knee', 'standing'] }),
   // Hinge
   ex('deadlift', 'Barbell deadlift', 'hinge', 'hamstrings', ['barbell'], 'Stand with the bar over the middle of your feet. Grip it, tighten your trunk, push the floor away and stand tall.', { ...C, level: 2, also: ['glutes', 'back'], stress: ['back', 'standing'] }),
@@ -101,7 +101,7 @@ export const LIBRARY: Exercise[] = [
   ex('plank', 'Plank', 'core', 'core', [], 'Rest on your forearms and toes, or your knees. Keep your body in one line and keep breathing.', { ...BW, timed: true, stress: ['floor'] }),
   ex('dead_bug', 'Dead bug', 'core', 'core', [], 'Lie on your back with arms up and knees bent. Lower one arm and the opposite leg, return, then switch.', { ...BW, perSide: true, stress: ['floor'] }),
   ex('pallof_press', 'Cable or band press-out', 'core', 'core', ['cable'], 'Stand sideways to the cable. Press the handle straight out and do not let it turn you.', { perSide: true, stress: ['standing'] }),
-  ex('cable_crunch', 'Cable crunch', 'core', 'core', ['cable'], 'Kneel facing a high cable with the rope by your head. Curl your ribs toward your hips, then return.', { stress: ['back', 'floor'] }),
+  ex('cable_crunch', 'Cable crunch', 'core', 'core', ['cable'], 'Kneel facing a high cable with the rope by your head. Curl your ribs toward your hips, then return.', { stress: ['back', 'floor', 'standing', 'knee'] }),
   ex('seated_march', 'Seated march', 'core', 'core', [], 'Sit tall away from the chair back. Lift one knee at a time without leaning back.', { ...BW, perSide: true }),
   // Balance
   ex('one_leg_stand', 'One-leg stand', 'balance', 'balance', [], 'Stand beside a counter with a hand close to it. Lift one foot and hold. Touch the counter whenever you need to.', { ...BW, timed: true, perSide: true, stress: ['standing'] }),

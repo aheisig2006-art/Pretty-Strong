@@ -12,7 +12,7 @@ export const PEOPLE = [
   { id: 'pat', name: 'Pat Rivera', role: 'Older athlete', note: 'Age 68, training 2 days a week' },
   { id: 'sam', name: 'Sam Park', role: 'New athlete', note: 'Just signed up, sees the setup steps' },
 ]
-const [COACH, JAMIE, PAT, SAM] = PEOPLE.map(p => p.id)
+const [COACH, JAMIE, PAT] = PEOPLE.map(p => p.id)
 export const SAM_CODE = 'DEMO12345A'
 
 export async function seed(db: MemoryDb) {
