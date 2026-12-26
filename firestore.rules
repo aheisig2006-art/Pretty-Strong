@@ -1,0 +1,145 @@
+rules_version = '2';
+
+// Every permission in the app is enforced here. The app's own code cannot get around these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+
+    // ---- roles
+    function isOwner() {
+      return signedIn() && exists(/databases/$(database)/documents/roles/$(me()))
+        && get(/databases/$(database)/documents/roles/$(me())).data.get('owner', false) == true;
+    }
+    function isCoach() {
+      return signedIn() && exists(/databases/$(database)/documents/roles/$(me()))
+        && get(/databases/$(database)/documents/roles/$(me())).data.get('coach', false) == true;
+    }
+
+    // ---- coaching. One document per athlete, created only by that athlete.
+    function link(athlete) { return get(/databases/$(database)/documents/coaching/$(athlete)).data; }
+    function coaches(athlete) {
+      return isCoach() && exists(/databases/$(database)/documents/coaching/$(athlete)) && link(athlete).coachId == me();
+    }
+
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // An unused, unexpired invitation that this same save marks as used by the caller.
+    function redeems(code, kind) {
+      let before = get(/databases/$(database)/documents/invites/$(code)).data;
+      let after = getAfter(/databases/$(database)/documents/invites/$(code)).data;
+      return before.kind == kind && before.usedBy == null && before.expiresAt > request.time && after.usedBy == me();
+    }
+
+    // Owner status is only ever set by hand in the Firebase console.
+    match /roles/{uid} {
+      allow get: if signedIn() && uid == me();
+      allow list: if isOwner();
+      allow create: if signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(['coach', 'name', 'code'])
+        && request.resource.data.coach == true && redeems(request.resource.data.code, 'coach');
+      allow update: if signedIn() && (
+        (uid == me() && changed().hasOnly(['name']))
+        || (uid == me() && changed().hasOnly(['coach', 'name', 'code']) && request.resource.data.coach == true && redeems(request.resource.data.code, 'coach'))
+        || (isOwner() && changed().hasOnly(['coach']) && request.resource.data.coach == false));
+    }
+
+    // Knowing the code is what lets someone open an invitation. Codes cannot be listed by others.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && resource.data.from == me();
+      allow create: if signedIn() && code.size() >= 10
+        && request.resource.data.keys().hasOnly(['kind', 'label', 'from', 'fromName', 'createdAt', 'expiresAt', 'usedBy'])
+        && request.resource.data.from == me() && request.resource.data.usedBy == null
+        && request.resource.data.expiresAt <= request.time + duration.value(15, 'd')
+        && ((request.resource.data.kind == 'athlete' && isCoach()) || (request.resource.data.kind == 'coach' && isOwner()));
+      allow update: if signedIn() && changed().hasOnly(['usedBy']) && resource.data.usedBy == null
+        && request.resource.data.usedBy == me() && resource.data.expiresAt > request.time;
+      allow delete: if signedIn() && resource.data.from == me();
+    }
+
+    match /coaching/{athlete} {
+      allow get: if signedIn() && (athlete == me() || (resource != null && resource.data.coachId == me() && isCoach()));
+      allow list: if signedIn() && resource.data.coachId == me() && isCoach();
+      // Accepting an invitation is the athlete's consent.
+      allow create: if signedIn() && athlete == me()
+        && request.resource.data.keys().hasOnly(['coachId', 'coachName', 'athleteId', 'athleteName', 'shareHealth', 'shareRecovery', 'extraRest', 'adjustMode', 'startedAt', 'code'])
+        && request.resource.data.athleteId == me()
+        && request.resource.data.extraRest == 0 && request.resource.data.adjustMode == 'athlete'
+        && redeems(request.resource.data.code, 'athlete')
+        && request.resource.data.coachId == get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.from;
+      allow update: if signedIn() && (
+        (athlete == me() && changed().hasOnly(['shareHealth', 'shareRecovery', 'athleteName'])
+          && request.resource.data.shareHealth is bool && request.resource.data.shareRecovery is bool)
+        || (resource.data.coachId == me() && isCoach() && changed().hasOnly(['extraRest', 'adjustMode'])
+          && request.resource.data.extraRest is int && request.resource.data.extraRest >= 0 && request.resource.data.extraRest <= 600
+          && request.resource.data.adjustMode in ['athlete', 'coach']));
+      // Either side can end it at any time.
+      allow delete: if signedIn() && (athlete == me() || resource.data.coachId == me());
+    }
+
+    // A coach's own notes. The athlete never sees these.
+    match /coachNotes/{coach}/athletes/{athlete} {
+      allow read, write: if signedIn() && coach == me() && coaches(athlete);
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (uid == me() || coaches(uid));
+      allow create, update: if signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(['name', 'onboarded', 'info'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80;
+
+      // Shared with the coach only while the athlete has that switched on.
+      match /private/health {
+        allow get: if signedIn() && (uid == me() || (coaches(uid) && link(uid).shareHealth == true));
+        allow create, update, delete: if signedIn() && uid == me();
+      }
+      match /checkins/{id} {
+        allow read: if signedIn() && (uid == me() || (coaches(uid) && link(uid).shareRecovery == true));
+        allow create, delete: if signedIn() && uid == me();
+      }
+
+      // The coach's plans. The athlete sees the workouts, not drafts.
+      match /programs/{id} {
+        allow read, create, update, delete: if coaches(uid);
+        allow get: if signedIn() && uid == me() && resource.data.status != 'draft';
+      }
+
+      match /workouts/{id} {
+        allow read: if signedIn() && (uid == me() || coaches(uid));
+
+        // The coach decides what is planned, until the athlete starts it.
+        allow create: if coaches(uid) && request.resource.data.status == 'scheduled'
+          && request.resource.data.logs.size() == 0 && request.resource.data.coachId == me();
+        allow delete: if coaches(uid) && resource.data.status == 'scheduled';
+        allow update: if (coaches(uid) && coachEdit()) || (signedIn() && uid == me() && athleteEdit(uid));
+
+        function coachEdit() {
+          return (resource.data.status == 'scheduled' && request.resource.data.status == 'scheduled'
+              && !changed().hasAny(['logs', 'exNotes', 'feedback', 'startedAt', 'finishedAt']))
+            || (resource.data.status == 'in_progress' && changed().hasOnly(['suggestion', 'suggestionStatus']));
+        }
+        // The athlete records what happened. They cannot change what was planned.
+        function athleteEdit(uid) {
+          let s = resource.data.status;
+          let n = request.resource.data.status;
+          return changed().hasOnly(['status', 'startedAt', 'finishedAt', 'feedback', 'logs', 'exNotes', 'date', 'suggestion', 'suggestionStatus'])
+            && (n == s || (s == 'scheduled' && n in ['in_progress', 'skipped']) || (s == 'skipped' && n == 'in_progress')
+              || (s in ['scheduled', 'in_progress'] && n == 'done'))
+            && (!changed().hasAny(['logs', 'exNotes']) || n in ['in_progress', 'done'])
+            && (!changed().hasAny(['date']) || (s == 'scheduled' && n == 'scheduled'))
+            && (!changed().hasAny(['suggestion', 'suggestionStatus']) || (s == 'scheduled' && easier(uid)));
+        }
+        // A suggestion can only make the day easier. If the coach wants a say, "used" has to come from them.
+        function easier(uid) {
+          let c = request.resource.data.suggestion;
+          return (c == null || (c.sets <= 0 && c.loadPct <= 0 && c.rir >= 0 && c.rest >= 0))
+            && request.resource.data.suggestionStatus in [null, 'offered', 'pending', 'used', 'declined']
+            && (request.resource.data.suggestionStatus != 'used'
+              || !exists(/databases/$(database)/documents/coaching/$(uid)) || link(uid).adjustMode == 'athlete');
+        }
+      }
+    }
+  }
+}
