@@ -1,4 +1,4 @@
-import type { Prescribed, SetLog, Workout } from './types'
+import type { AthleteInfo, Muscle, Prescribed, SetLog, Workout } from './types'
 import { BY_ID } from './library'
 
 /** Estimated one-rep max (Epley), carried over from The System. */
@@ -126,4 +126,44 @@ export function setsPerMuscle(items: { exId: string; sets: number }[]) {
   const out: Record<string, number> = {}
   for (const it of items) (BY_ID[it.exId]?.muscles ?? []).forEach((m, i) => { out[m] = (out[m] ?? 0) + it.sets * (i ? 0.5 : 1) })
   return out
+}
+
+// ---- weekly volume
+export const VOLUME: Muscle[] = ['chest', 'back', 'quads', 'hamstrings', 'glutes', 'shoulders', 'triceps', 'biceps', 'calves', 'core']
+
+/** Planned and finished hard sets for one week, Monday to Sunday. */
+export function weekVolume(workouts: (Workout & { logs: Record<string, SetLog> })[], start: string) {
+  const end = addDays(start, 6), inside = (d: string) => d >= start && d <= end
+  const planned = setsPerMuscle(workouts.filter(w => inside(w.date)).flatMap(w => w.prescription.map(p => ({ exId: p.exId, sets: p.sets }))))
+  const done = setsPerMuscle(workouts.flatMap(w => Object.values(w.logs)).filter(l => counts(l) && inside(localDay(new Date(l.at)))).map(l => ({ exId: l.exId, sets: 1 })))
+  return VOLUME.map(muscle => ({ muscle, planned: planned[muscle] ?? 0, done: done[muscle] ?? 0 }))
+}
+
+// ---- squat, bench and deadlift
+/** What a set says about today's max, counting the reps left in the tank. Guesses above 4 left, or past 12 reps in all, are too loose to use. */
+export function liftMax(s: Pick<SetLog, 'weight' | 'reps' | 'rir' | 'status'>) {
+  const all = (s.reps ?? 0) + (s.rir ?? 0)
+  return s.status !== 'skipped' && s.weight && s.reps && (s.rir ?? 0) <= 4 && all <= 12 ? e1rm(s.weight, all) : 0
+}
+export const BIG_THREE = [['squat', 'back_squat', 'Squat'], ['bench', 'bench_press', 'Bench Press'], ['deadlift', 'deadlift', 'Deadlift']] as const
+export interface BigLift { key: string; name: string; max: number | null; pr: string | null; workouts: number }
+
+/**
+ * Starts from the PR they entered, then each workout moves the estimate a third
+ * of the way toward its best set. It never drops below that PR or below a weight
+ * they really lifted: planned training is lighter than a max on purpose, and
+ * guesses about reps left tend to run low.
+ */
+export function bigThree(benchmarks: AthleteInfo['benchmarks'], logs: SetLog[]): BigLift[] {
+  return BIG_THREE.map(([key, exId, name]) => {
+    const b = benchmarks?.[key], pr = b?.weight ? e1rm(b.weight, b.reps || 1) : null
+    const days = new Map<string, SetLog[]>()
+    for (const l of logs) if (l.exId === exId && counts(l) && liftMax(l)) days.set(l.workoutId, [...(days.get(l.workoutId) ?? []), l])
+    let max = pr
+    for (const sets of [...days.values()].sort((x, y) => x[0].at.localeCompare(y[0].at))) {
+      const now = Math.max(...sets.map(liftMax))
+      max = Math.max(max === null ? now : max + (now - max) / 3, pr ?? 0, ...sets.map(s => s.weight ?? 0))
+    }
+    return { key, name, max: max === null ? null : round5(max), pr: b?.weight ? `${b.weight} lb${b.reps > 1 ? ` × ${b.reps}` : ''}` : null, workouts: days.size }
+  })
 }

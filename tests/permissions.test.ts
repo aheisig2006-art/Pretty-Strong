@@ -132,6 +132,33 @@ describe('privacy', () => {
     await denied(S.coach1.get('users/ann/private/health'))
     expect((await A.coach1.athlete('ann'))?.health).toBeNull()
   })
+  it('cycle dates never reach a coach, who sees only what the athlete chose', async () => {
+    const c = { on: true, share: 'phase' as const, periods: [{ start: '2025-12-20' }] }
+    await A.ann.saveCycle(await A.ann.me(), c, TODAY)
+    await denied(S.coach1.get('users/ann/private/cycle')); await denied(S.coach2.get('users/ann/shared/cycle')); await denied(S.owner.get('users/ann/shared/cycle'))
+    expect((await A.coach1.athlete('ann'))?.cycle).toEqual({ id: 'cycle', coachId: 'coach1', share: 'phase', phase: 'luteal', asOf: TODAY })
+    await denied(set('ann', 'users/ann/shared/cycle', { coachId: 'coach1', share: 'phase', phase: 'luteal', asOf: TODAY, starts: ['2025-12-20'] })) // a "phase" copy cannot carry dates
+    await denied(set('ann', 'users/ann/shared/cycle', { coachId: 'coach2', share: 'phase', phase: 'luteal', asOf: TODAY }))
+    await denied(set('coach1', 'users/ann/shared/cycle', { coachId: 'coach1', share: 'dates', phase: 'luteal', asOf: TODAY }))
+    await A.ann.saveCycle(await A.ann.me(), { ...c, share: 'dates' }, TODAY)
+    expect((await A.coach1.athlete('ann'))?.cycle).toMatchObject({ share: 'dates', starts: ['2025-12-20'] })
+    await A.ann.saveCycle(await A.ann.me(), { ...c, share: 'none' }, TODAY)
+    expect((await A.coach1.athlete('ann'))?.cycle).toBeNull()
+    await A.bo.saveCycle(await A.bo.me(), c, TODAY); await A.bo.deleteCycle()
+    expect((await A.bo.me()).cycle).toMatchObject({ on: false, periods: [] })
+  })
+  it('notices go only between an athlete and their own coach, and only the receiver reads them', async () => {
+    const n = (from: string, kind: string, more = {}) => ({ kind, from, name: from, about: '', at: TODAY, read: false, ...more })
+    await set('ann', 'users/coach1/inbox/a', n('ann', 'skipped')); await set('coach1', 'users/ann/inbox/a', n('coach1', 'program'))
+    await denied(set('ann', 'users/coach2/inbox/a', n('ann', 'skipped'))); await denied(set('coach2', 'users/ann/inbox/b', n('coach2', 'program')))
+    await denied(set('ann', 'users/coach1/inbox/b', n('bo', 'skipped'))); await denied(set('ann', 'users/coach1/inbox/b', n('ann', 'join')))
+    await denied(set('ann', 'users/coach1/inbox/b', n('ann', 'program'))); await denied(set('ann', 'users/coach1/inbox/b', n('ann', 'skipped', { about: 'x'.repeat(81) })))
+    await denied(set('ann', 'users/coach1/inbox/b', n('ann', 'unwell'))) // check-ins are not shared
+    await set('bo', 'users/coach2/inbox/b', n('bo', 'unwell'))
+    await denied(S.ann.list('users/coach1/inbox')); await denied(up('coach1', 'users/coach1/inbox/a', { name: 'x' }))
+    await A.coach1.readNotices([{ id: 'a', read: false } as never])
+    expect(await S.coach1.get('users/coach1/inbox/a')).toMatchObject({ read: true })
+  })
   it('a coach cannot switch sharing on', () => denied(up('coach1', 'coaching/ann', { shareHealth: true })))
   it('an athlete cannot change the coach\'s settings', () => denied(up('ann', 'coaching/ann', { adjustMode: 'coach' })))
   it('the owner cannot read any athlete data', async () => {
@@ -196,7 +223,9 @@ describe('training', () => {
     expect((await workouts('ann')).find(w => w.id === last.id)!.suggestionStatus).toBe('used')
   })
   it('leaving a coach, or the owner removing one, ends access at once', async () => {
+    await A.ann.saveCycle(await A.ann.me(), { on: true, share: 'phase', periods: [{ start: '2025-12-20' }] }, TODAY)
     await A.ann.endCoaching()
+    expect(await S.ann.get('users/ann/shared/cycle')).toBeNull(); expect((await A.ann.me()).cycle).toMatchObject({ share: 'none', on: true })
     await denied(S.coach1.get('users/ann')); await denied(S.coach1.list('users/ann/workouts'))
     expect(await workouts('ann')).toHaveLength(4)
     await S.coach2.get('users/bo')

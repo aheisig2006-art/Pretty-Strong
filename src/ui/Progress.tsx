@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FullWorkout } from '../api/client'
-import type { SetLog } from '../training/types'
+import type { AthleteInfo, SetLog } from '../training/types'
 import { BY_ID, MUSCLES } from '../training/library'
-import { counts, findRecords, localDay, setMax, setsPerMuscle, weekStart, weeklyStats } from '../training/strength'
-import { Field, Section, day, plural, result } from './kit'
+import { addDays, bigThree, counts, findRecords, setMax, weekStart, weekVolume, weeklyStats } from '../training/strength'
+import { Field, Section, day, go, plural, result, useAction, useApp } from './kit'
 
 interface Point { at: string; value: number; detail: string }
 
 /** Everything an athlete or their coach sees about results. */
-export function ProgressView({ workouts, today }: { workouts: FullWorkout[]; today: string }) {
+export function ProgressView({ workouts, today, info, mine }: { workouts: FullWorkout[]; today: string; info: AthleteInfo; mine?: boolean }) {
   const logs = useMemo(() => workouts.flatMap(w => Object.values(w.logs)), [workouts])
   const work = useMemo(() => logs.filter(counts), [logs])
   const records = useMemo(() => findRecords(logs).reverse(), [logs])
@@ -20,11 +20,10 @@ export function ProgressView({ workouts, today }: { workouts: FullWorkout[]; tod
   }, [work])
   const [chosen, choose] = useState('')
   const [all, setAll] = useState(false)
-  if (!work.length) return <p className="card">Results show up here after the first logged workout.</p>
+  const stats = mine && info.hideStats ? null : <><BigThree info={info} logs={logs} mine={mine} /><Volume workouts={workouts} today={today} /></>
+  const choice = mine && <StatsChoice hidden={!!info.hideStats} />
+  if (!work.length) return <>{stats}<p className="card">Results show up here after the first logged workout.</p>{choice}</>
   const exId = chosen || names[0][0]
-  const thisWeek = work.filter(l => weekStart(localDay(new Date(l.at))) === weekStart(today))
-  const muscles = Object.entries(setsPerMuscle(thisWeek.map(l => ({ exId: l.exId, sets: 1 })))).filter(([m]) => m !== 'balance' && m !== 'mobility').sort((a, b) => b[1] - a[1])
-  const most = Math.max(1, ...muscles.map(m => m[1]))
   const block = [...workouts].reverse().find(w => w.status === 'done' && w.weeks)
   const last = weeks.at(-1)!
   const planned = workouts.filter(w => w.date <= today && w.date >= weeks[4].start)
@@ -36,6 +35,7 @@ export function ProgressView({ workouts, today }: { workouts: FullWorkout[]; tod
       <div><b>{done} of {planned.length}</b>planned workouts done, last 4 weeks</div>
       <div><b>{records.filter(r => r.at >= weeks[4].start).length}</b>new bests, last 4 weeks</div>
     </div>
+    {stats}
     {block && <p className="soft">{block.programName}: week {block.week} of {block.weeks}</p>}
 
     <Section title="By exercise">
@@ -49,18 +49,41 @@ export function ProgressView({ workouts, today }: { workouts: FullWorkout[]; tod
       {records.length > 4 && <button className="btn plain" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${records.length}`}</button>}
     </Section>
 
-    <Section title="Sets per muscle this week">
-      <div className="card stack">
-        <p className="soft small">Helper muscles count as half a set.</p>
-        {muscles.length ? muscles.map(([m, n]) => <div className="hbar" key={m}><span>{MUSCLES[m as keyof typeof MUSCLES]}</span><div><i style={{ width: `${(n / most) * 100}%` }} /></div><b className="num">{n}</b></div>) : <p>No sets logged yet this week.</p>}
-      </div>
-    </Section>
-
     <Section title="Week by week">
       <div className="card"><table className="num"><thead><tr><th>Week of</th><th>Workouts</th><th>Sets</th><th>Total lifted</th></tr></thead>
         <tbody>{[...weeks].reverse().filter(w => w.sets).map(w => <tr key={w.start}><td>{day(w.start).split(', ')[1]}</td><td>{w.workouts}</td><td>{w.sets}</td><td>{Math.round(w.pounds).toLocaleString('en-US')} lb</td></tr>)}</tbody></table></div>
     </Section>
+    {choice}
   </>
+}
+
+function BigThree({ info, logs, mine }: { info: AthleteInfo; logs: SetLog[]; mine?: boolean }) {
+  const lifts = useMemo(() => bigThree(info.benchmarks, logs), [info.benchmarks, logs])
+  const total = lifts.every(l => l.max) ? lifts.reduce((t, l) => t + l.max!, 0) : 0
+  return <Section title="Estimated 1RM"><div className="card stack">
+    <div className="lifts num">{lifts.map(l => <div key={l.key}><span>{l.name}</span><b>{l.max ? `${l.max} lb` : '–'}</b><span>{l.workouts ? `${plural(l.workouts, 'workout')}` : l.pr ? 'From the PR' : 'No data yet'}{l.pr && <><br />PR {l.pr}</>}</span></div>)}</div>
+    {total > 0 && <p className="num"><b>{total.toLocaleString('en-US')} lb</b> <span className="soft">total</span></p>}
+    <p className="soft small">1RM is the most {mine ? 'you' : 'they'} could probably lift once. It starts from {mine ? 'your' : 'their'} PR and gets sharper with every logged barbell set, using weight, reps and reps left. Nobody needs to test it.</p>
+    {mine && lifts.some(l => !l.pr) && <button className="btn small" style={{ justifySelf: 'start' }} onClick={() => go('profile')}>Add my PRs in Profile</button>}
+  </div></Section>
+}
+
+const tidy = (n: number) => String(Math.round(n * 10) / 10)
+function Volume({ workouts, today }: { workouts: FullWorkout[]; today: string }) {
+  const now = weekStart(today)
+  const [start, setStart] = useState(now)
+  const rows = useMemo(() => weekVolume(workouts, start).filter(r => r.muscle !== 'core' || r.planned || r.done), [workouts, start])
+  return <Section title="Weekly volume"><div className="card stack vol">
+    <div className="row between"><button className="btn small" aria-label="Week before" onClick={() => setStart(addDays(start, -7))}>‹</button><h3>{start === now ? 'This Week' : `Week of ${day(start).split(', ')[1]}`}</h3><button className="btn small" aria-label="Week after" disabled={start > now} onClick={() => setStart(addDays(start, 7))}>›</button></div>
+    <p className="soft small">Hard sets per muscle, done out of planned. Warm-ups do not count, and helper muscles count as half a set.</p>
+    {rows.map(r => <div className="hbar" key={r.muscle}><span>{MUSCLES[r.muscle]}</span><div className={r.done >= r.planned ? 'met' : ''}><i style={{ width: `${r.done || r.planned ? Math.min(100, (r.done / Math.max(r.planned, r.done)) * 100) : 0}%`, minWidth: 0 }} /></div><b className="num">{tidy(r.done)} / {tidy(r.planned)}</b></div>)}
+  </div></Section>
+}
+
+function StatsChoice({ hidden }: { hidden: boolean }) {
+  const { api, me, reloadMe } = useApp()
+  const { busy, run } = useAction()
+  return <button className="btn plain" disabled={busy} onClick={() => run(async () => { await api.saveInfo(me, { hideStats: !hidden }); await reloadMe(); window.scrollTo(0, 0) })}>{hidden ? 'Show 1RM and weekly volume' : 'Hide 1RM and weekly volume'}</button>
 }
 
 function ExerciseHistory({ logs, exId }: { logs: SetLog[]; exId: string }) {

@@ -3,11 +3,12 @@ import { createApi } from './api/client'
 import type { Store } from './api/store'
 import type { Me } from './api/types'
 import { localDay } from './training/strength'
-import { Ctx, Icon, Wait, go, message, useRoute } from './ui/kit'
+import { Ctx, Icon, Wait, go, message, useApp, useRoute } from './ui/kit'
 import { AthleteApp } from './athlete/AthleteApp'
 import { applyColor } from './ui/look'
 import { Mark, Wordmark } from './ui/Logo'
 import { InstallPopup } from './ui/Options'
+import { Bell, NoticesPage, useNotices } from './ui/Notices'
 import { Onboarding } from './athlete/Onboarding'
 import { CoachApp } from './coach/CoachApp'
 
@@ -27,6 +28,7 @@ export function Shell({ store, suggestedName, signOut }: { store: Store; suggest
   const reloadMe = useCallback(async () => { try { setMe(await api.me()) } catch (e) { setError(message(e)) } }, [api])
   useEffect(() => { void reloadMe() }, [reloadMe])
   useEffect(() => { if (me) applyColor(me.info.color) }, [me])
+  useEffect(() => { if (me) api.refreshCycle(me, today) }, [api, me, today])
   useEffect(() => api.onPending(setPending), [api])
   useEffect(() => api.onSaveError(e => say(`That did not save. ${message(e)}`)), [api, say])
   useEffect(() => {
@@ -39,27 +41,33 @@ export function Shell({ store, suggestedName, signOut }: { store: Store; suggest
   if (!me) return <Wait error={error} />
   const canCoach = me.isCoach || me.isOwner
   const screen = route.split('-')[0]
-  const coaching = canCoach && (COACH_SCREENS.includes(screen) || !route || screen === 'join')
+  // Notices belong to both sides, so a coach stays on the coach side while reading them.
+  const coaching = canCoach && (COACH_SCREENS.includes(screen) || !route || screen === 'join' || screen === 'notices')
   const leave = async () => { try { await signOut() } catch (e) { say(message(e)) } }
   const state = { api, me, reloadMe, say, signOut: leave, today }
 
+  return <Ctx.Provider value={state}><Screens {...{ route, screen, coaching, canCoach, online, pending, toast, suggestedName }} /></Ctx.Provider>
+}
+
+function Screens({ route, screen, coaching, canCoach, online, pending, toast, suggestedName }: { route: string; screen: string; coaching: boolean; canCoach: boolean; online: boolean; pending: number; toast: string; suggestedName: string }) {
+  const { me } = useApp()
+  const settled = coaching || me.onboarded
+  const { list, unread } = useNotices(settled)
   const header = <header className="top"><div className="in"><span className="row grow"><Mark size={22} /><Wordmark /></span>
       {!online ? <span className="small">Offline. Still saving.</span> : pending > 0 && <span className="small">Saving…</span>}
-      {canCoach && !coaching && <button onClick={() => go('athletes')}>Coaching</button>}</div></header>
-  if (!coaching && !me.onboarded) return (
-    <Ctx.Provider value={state}>{header}
-      <Onboarding suggestedName={suggestedName} />{toast && <div className="toast" role="status">{toast}</div>}</Ctx.Provider>
-  )
+      {canCoach && !coaching && <button onClick={() => go('athletes')}>Coaching</button>}
+      {settled && <Bell unread={unread} />}</div></header>
+  if (!settled) return <>{header}<Onboarding suggestedName={suggestedName} />{toast && <div className="toast" role="status">{toast}</div>}</>
   const tabs = coaching ? COACH_TABS : ATHLETE_TABS
   const current = { athlete: 'athletes', edit: 'athletes', program: 'programs', workout: 'today', view: 'training', join: tabs[0][0], '': tabs[0][0] }[screen] ?? screen
   const full = screen === 'workout'
   return (
-    <Ctx.Provider value={state}>
+    <>
       {header}
-      {coaching ? <CoachApp route={!route || screen === 'join' ? 'athletes' : route} /> : <AthleteApp route={route || 'today'} />}
+      {screen === 'notices' ? <NoticesPage list={list} /> : coaching ? <CoachApp route={!route || screen === 'join' ? 'athletes' : route} /> : <AthleteApp route={route || 'today'} />}
       {!full && <nav className="nav" aria-label="Main"><div className="in">{tabs.map(([id, text]) => <a key={id} href={'#' + id} onClick={() => window.scrollTo(0, 0)} aria-current={current === id ? 'page' : undefined}><Icon name={id} />{text}</a>)}</div></nav>}
       {!full && <InstallPopup />}
       {toast && <div className="toast" role="status">{toast}</div>}
-    </Ctx.Provider>
+    </>
   )
 }

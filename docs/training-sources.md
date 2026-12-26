@@ -19,6 +19,11 @@
 - Counting a helper muscle as half a set
 - Estimated one-rep max uses the Epley formula, carried over from The System, and ignores sets above 12 reps
 
-## Cycle tracking (not built yet)
+- Weekly volume compares sets done with sets planned, not with a published target
+- Estimated 1RM for squat, bench and deadlift starts from the PR the athlete entered. Each workout moves it a third of the way toward the best set, counting reps left (up to 4) and up to 12 reps in all. It never drops below the PR or a weight really lifted.
 
-A [2023 review](https://pmc.ncbi.nlm.nih.gov/articles/PMC10076834) found that planning strength training around cycle phases is not evidence-based, and recommends adjusting to the individual. The feature should follow that: no automatic reductions by phase.
+## Cycle tracking
+
+A [2023 review](https://pmc.ncbi.nlm.nih.gov/articles/PMC10076834) found that planning strength training around cycle phases is not evidence-based, and recommends adjusting to the individual. So the phase is shown, but it never changes a workout. Only the athlete saying "I'm PMSing" or asking for a low recovery day does. Phase estimates come from The System: ovulation about 14 days before the next expected period, and a PMS window over the last five days.
+
+Dates are stored where only the athlete can read them. A coach reads a separate copy holding the phase, plus dates only if the athlete chose that.

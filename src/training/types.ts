@@ -92,6 +92,12 @@ export interface AthleteInfo {
   equipment?: Equip[]
   preferences?: string
   benchmarks?: Record<string, { weight?: number; reps: number }>
+  protein?: 'yes' | 'sometimes' | 'no' | 'unsure'
+  foodTracking?: 'yes' | 'sometimes' | 'no'
+  /** They would rather not see maxes and weekly volume. Their coach still does. */
+  hideStats?: boolean
+  /** Has seen the "a few details" card and dealt with it. */
+  askedDetails?: boolean
 }
 
 export interface HealthItem { key: string; kind: 'diagnosed' | 'symptom' | 'limitation' }

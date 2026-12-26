@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { AthleteInfo, Equip, Experience, Goal, Health, HealthItem } from '../training/types'
 import { EQUIPMENT } from '../training/library'
-import { Chips, Field, Pick, WEEKDAYS } from '../ui/kit'
+import { Chips, Field, Pick, Sheet, WEEKDAYS, useAction, useApp } from '../ui/kit'
 
 export const EXPERIENCE: [Experience, string, string][] = [
   ['none', 'Complete beginner', 'Little or no strength training'],
@@ -40,6 +40,25 @@ export function Basics({ info, set }: { info: AthleteInfo; set: Set }) {
     </div></fieldset>
     <Field label="Bodyweight in pounds (optional)"><input inputMode="numeric" value={info.bodyweight ?? ''} onChange={e => set({ bodyweight: num(e.target.value) })} /></Field>
   </>
+}
+export const PROTEIN: [NonNullable<AthleteInfo['protein']>, string][] = [['yes', 'Most days'], ['sometimes', 'Some days'], ['no', 'Not really'], ['unsure', 'Not sure']]
+export const FOOD: [NonNullable<AthleteInfo['foodTracking']>, string][] = [['yes', 'Yes'], ['sometimes', 'Sometimes'], ['no', 'No']]
+export const FoodFields = ({ info, set }: { info: AthleteInfo; set: Set }) => <>
+  <Chips label="Do you eat protein at most meals?" options={PROTEIN} value={info.protein ? [info.protein] : []} onChange={([protein]) => set({ protein })} />
+  <Chips label="Do you track your food?" options={FOOD} value={info.foodTracking ? [info.foodTracking] : []} onChange={([foodTracking]) => set({ foodTracking })} />
+</>
+export const WhoSees = ({ coach }: { coach?: string }) => <p className="soft">All optional. {coach ? `${coach} can see these answers.` : 'If you join a coach, they can see these answers.'}</p>
+
+/** For people who signed up before these questions existed, or skipped them. */
+export function DetailsCard() {
+  const { api, me, reloadMe } = useApp()
+  const { busy, run } = useAction()
+  const [open, setOpen] = useState(false), [info, setInfo] = useState(me.info)
+  const save = (i: AthleteInfo) => run(async () => { await api.saveInfo(me, { ...i, askedDetails: true }); await reloadMe() })
+  return <div className="card stack"><h2>A Few Details</h2><p>Height, weight and how you eat. It helps {me.coaching?.coachName ?? 'a coach'} plan for you.</p>
+    <div className="row"><button className="btn" disabled={busy} onClick={() => save(me.info)}>No thanks</button><button className="btn main grow" onClick={() => setOpen(true)}>Add them</button></div>
+    {open && <Sheet title="A Few Details" onClose={() => setOpen(false)}><WhoSees coach={me.coaching?.coachName} /><Basics info={info} set={p => setInfo(i => ({ ...i, ...p }))} /><FoodFields info={info} set={p => setInfo(i => ({ ...i, ...p }))} />
+      <button className="btn main big full" disabled={busy} onClick={() => save(info)}>Save</button></Sheet>}</div>
 }
 export const ExperienceField = ({ info, set }: { info: AthleteInfo; set: Set }) =>
   <div className="stack" role="radiogroup" aria-label="Experience">{EXPERIENCE.map(([v, t, s]) => <Pick key={v} one on={info.experience === v} onClick={() => set({ experience: v })} title={t} sub={s} />)}</div>
@@ -94,6 +113,6 @@ export function HealthFields({ health, set }: { health: Health; set: (h: Health)
 }
 export const Sharing = ({ coach, recovery, health, onChange }: { coach: string; recovery: boolean; health: boolean; onChange: (recovery: boolean, health: boolean) => void }) => <div className="stack">
   <p>{coach} will see your workouts, results, goals and basic details. You choose the rest, and can change it any time.</p>
-  <Pick on={recovery} onClick={() => onChange(!recovery, health)} title="Share my check-ins" sub="Sleep, energy, soreness, stress and any symptoms you report before a workout" />
+  <Pick on={recovery} onClick={() => onChange(!recovery, health)} title="Share my check-ins" sub="Sleep, energy, soreness, stress, whether you have eaten and any symptoms you report before a workout" />
   <Pick on={health} onClick={() => onChange(recovery, !health)} title="Share my health information" sub="Conditions, symptoms and injuries, so your program can account for them" />
 </div>

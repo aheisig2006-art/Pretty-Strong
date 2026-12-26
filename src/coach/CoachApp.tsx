@@ -48,7 +48,7 @@ function YourCode({ first }: { first: boolean }) {
   const { data: code, reload, error } = useLoad(() => api.myCode(), [api])
   const [choosing, setChoosing] = useState(false)
   if (error || code === undefined) return null
-  if (!code) return me.isOwner ? <><div className="card stack"><h2>Choose your code</h2><p>Athletes type it to find you. Your first name works well.</p><button className="btn main full" onClick={() => setChoosing(true)}>Choose my code</button></div>
+  if (!code) return me.isOwner ? <><div className="card stack"><h2>Choose Your Code</h2><p>Athletes type it to find you. Your first name works well.</p><button className="btn main full" onClick={() => setChoosing(true)}>Choose my code</button></div>
     {choosing && <CodeSheet title="Your code" coach={me} action="Use this code" onClose={() => setChoosing(false)} save={async c => { await api.setCode(me, c); await reload() }} />}</>
     : <p className="card">You do not have a code yet. Ask the app's owner to give you one.</p>
   const url = `${location.origin}${location.pathname}#join-${code}`

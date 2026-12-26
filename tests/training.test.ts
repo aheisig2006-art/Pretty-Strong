@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { AthleteInfo, Equip, SetLog } from '../src/training/types'
 import { BY_ID, LIBRARY } from '../src/training/library'
 import { estimateMinutes, forWeek, generatePlan, makeExercise, schedule } from '../src/training/generate'
-import { findRecords, nextTarget, previousSets, weightFor } from '../src/training/strength'
+import { bigThree, findRecords, nextTarget, previousSets, weekVolume, weightFor } from '../src/training/strength'
+import { cycleDay, cycleLength, nextPeriod, sharedCycle, type Cycle } from '../src/training/cycle'
+import { coachSummary } from '../src/training/summary'
 import { titleCase } from '../src/training/title'
 import { advise, applyChange } from '../src/training/readiness'
 
@@ -99,4 +101,63 @@ describe('check-in', () => {
     expect(advise({ energy: 'good', symptoms: ['chest_pain'] }).level).toBe('urgent')
   })
   it('never drops below one set', () => { expect(applyChange({ ...rx, sets: 1 }, { sets: -1, loadPct: -10, rir: 1, rest: 30 })).toMatchObject({ sets: 1, rir: 3, rest: 150 }) })
+})
+
+describe('cycle', () => {
+  const c: Cycle = { on: true, share: 'phase', periods: [{ start: '2026-01-01', end: '2026-01-05' }, { start: '2026-01-29' }] }
+  const at = (d: string, today = d, x = c) => cycleDay(x, d, today)
+  it('names each part of a 28-day cycle', () => {
+    expect(cycleLength(c)).toBe(28); expect(nextPeriod(c, '2026-02-01')).toBe('2026-02-26')
+    expect(['2026-01-29', '2026-02-03', '2026-02-12', '2026-02-15', '2026-02-21', '2026-02-25'].map(d => at(d)?.phase)).toEqual(['period', 'follicular', 'ovulation', 'luteal', 'pms', 'pms'])
+    expect(at('2026-02-03')).toMatchObject({ day: 6 })
+  })
+  it('only calls period days logged, and never days still to come', () => {
+    expect(at('2026-01-03')?.logged).toBe(true)
+    expect(at('2026-02-26', '2026-02-20')).toMatchObject({ phase: 'period', logged: false })
+    expect(at('2026-02-12')?.logged).toBe(false)
+  })
+  it('says a period is due for a week, then stops guessing', () => {
+    expect(at('2026-02-27')?.phase).toBe('due'); expect(at('2026-03-10')).toBeNull()
+    expect(at('2026-02-28', '2026-02-27')).toMatchObject({ phase: 'period', day: 1 })
+  })
+  it('gives nothing when off or before the first date', () => { expect(at('2026-02-01', '2026-02-01', { ...c, on: false })).toBeNull(); expect(at('2025-12-01')).toBeNull() })
+  it('shares a phase without any cycle dates, unless she chose dates', () => {
+    expect(sharedCycle(c, '2026-02-22')).toEqual({ share: 'phase', phase: 'pms', asOf: '2026-02-22' })
+    expect(sharedCycle({ ...c, share: 'none' }, '2026-02-22')).toBeNull()
+    expect(sharedCycle({ ...c, share: 'dates' }, '2026-02-22')).toMatchObject({ next: '2026-02-26', starts: ['2026-01-01', '2026-01-29'] })
+  })
+  it('the phase alone changes nothing; saying it is a rough day does', () => {
+    expect(advise({ symptoms: [] }).level).toBe('go')
+    expect(advise({ pms: true, symptoms: [] })).toMatchObject({ level: 'lighter', change: { sets: -1, loadPct: 0 } })
+    expect(advise({ pms: true, sleep: 'under5', symptoms: [] })).toMatchObject({ change: { loadPct: -10 } })
+    expect(advise({ pms: true, lowDay: true, symptoms: ['dizzy'] }).level).toBe('stop')
+  })
+  it('short sleep and no food make a low recovery day', () => { expect(advise({ sleep: 'under5', eaten: 'no', symptoms: [] }).level).toBe('lighter') })
+})
+
+describe('estimated 1RM', () => {
+  const sq = (o: Partial<SetLog>) => log({ exId: 'back_squat', ...o })
+  it('starts at the PR and moves toward what is lifted, counting reps left', () => {
+    expect(bigThree({ squat: { weight: 200, reps: 1 } }, [])[0]).toMatchObject({ max: 200, pr: '200 lb', workouts: 0 })
+    expect(bigThree({}, [sq({ weight: 150, reps: 5, rir: 1 })])[0].max).toBe(180)
+    expect(bigThree({ squat: { weight: 200, reps: 1 } }, [sq({ weight: 175, reps: 5, rir: 1 })])[0]).toMatchObject({ max: 205 })
+    expect(bigThree({ squat: { weight: 200, reps: 1 } }, [sq({ weight: 120, reps: 5, rir: 3 })])[0].max).toBe(200) // light training is not a lost PR
+  })
+  it('never sits below a weight they really lifted, and ignores sets too far from failure', () => {
+    expect(bigThree({ squat: { weight: 200, reps: 1 } }, [sq({ weight: 230, reps: 1, rir: 0 })])[0].max).toBe(230)
+    expect(bigThree({}, [sq({ weight: 100, reps: 10, rir: 5 }), sq({ setNo: 2, reps: 15 })])[0].max).toBeNull()
+  })
+})
+
+describe('weekly volume', () => {
+  const w = (id: string, date: string, logs: SetLog[] = []) => ({ id, programId: null, week: 1, dayId: 'd1', date, title: 'A', notes: '', prescription: [{ ...rx, key: 'k', sets: 3 }], status: 'scheduled' as const, suggestion: null, suggestionStatus: null, startedAt: null, finishedAt: null, feedback: { note: 'private words' }, logs: Object.fromEntries(logs.map((l, i) => [i, l])) })
+  const list = [w('a', '2026-01-05', [log({ at: '2026-01-05T18:00:00Z' }), log({ setNo: 2, at: '2026-01-05T18:00:00Z' }), log({ setNo: 1, kind: 'warmup', at: '2026-01-05T18:00:00Z' })]), w('b', '2026-01-08'), w('c', '2026-01-12')]
+  it('fills in as sets are done, and shows what was missed', () => {
+    const v = Object.fromEntries(weekVolume(list, '2026-01-05').map(r => [r.muscle, [r.done, r.planned]]))
+    expect(v).toMatchObject({ chest: [2, 6], triceps: [1, 3], back: [0, 0] })
+  })
+  it('the summary for an AI holds results but no private words', () => {
+    const t = coachSummary({ info: { age: 30, benchmarks: { bench: { weight: 100, reps: 1 } } }, programs: [] }, list, '2026-01-09')
+    expect(t).toContain('Chest 2/6'); expect(t).toContain('100 lb x 8 @3 RIR'); expect(t).not.toContain('private')
+  })
 })

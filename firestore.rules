@@ -113,6 +113,37 @@ service cloud.firestore {
         allow get: if signedIn() && (uid == me() || (coaches(uid) && link(uid).shareHealth == true));
         allow create, update, delete: if signedIn() && uid == me();
       }
+      // Cycle dates belong to the athlete alone. A coach never reads this document.
+      match /private/cycle {
+        allow get, create, update, delete: if signedIn() && uid == me();
+      }
+      // What the athlete chose to show one named coach. "phase" may not hold any dates.
+      match /shared/cycle {
+        allow get: if signedIn() && (uid == me() || (coaches(uid) && (resource == null || resource.data.coachId == me())));
+        allow create, update: if signedIn() && uid == me()
+          && request.resource.data.keys().hasOnly(['coachId', 'share', 'phase', 'asOf', 'starts', 'next'])
+          && request.resource.data.coachId == link(uid).coachId
+          && request.resource.data.share in ['phase', 'dates']
+          && (request.resource.data.share == 'dates' || !request.resource.data.keys().hasAny(['starts', 'next']));
+        allow delete: if signedIn() && uid == me();
+      }
+
+      // Short news between an athlete and their coach. Only its owner can read it.
+      match /inbox/{id} {
+        allow read, delete: if signedIn() && uid == me();
+        allow update: if signedIn() && uid == me() && changed().hasOnly(['read']);
+        allow create: if signedIn() && note(request.resource.data) && (
+          (request.resource.data.kind in ['accepted', 'program', 'program_updated', 'workout_changed', 'approved', 'kept'] && coaches(uid))
+          || (request.resource.data.kind == 'join' && exists(/databases/$(database)/documents/requests/$(me()))
+            && get(/databases/$(database)/documents/requests/$(me())).data.coachId == uid)
+          || (request.resource.data.kind in ['lighter', 'approval', 'unwell', 'skipped', 'stopped', 'short', 'finished']
+            && exists(/databases/$(database)/documents/coaching/$(me())) && link(me()).coachId == uid
+            && (request.resource.data.kind != 'unwell' || link(me()).shareRecovery == true)));
+        function note(n) {
+          return n.keys().hasOnly(['kind', 'from', 'name', 'about', 'at', 'read']) && n.from == me() && n.read == false
+            && n.name is string && n.name.size() <= 80 && n.about is string && n.about.size() <= 80 && n.at is string && n.at.size() <= 40;
+        }
+      }
       match /checkins/{id} {
         allow read: if signedIn() && (uid == me() || (coaches(uid) && link(uid).shareRecovery == true));
         allow create, delete: if signedIn() && uid == me();

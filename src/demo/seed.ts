@@ -33,7 +33,7 @@ export async function seed(db: MemoryDb) {
   const gym: Equip[] = ['barbell', 'dumbbell', 'bench', 'machine', 'cable', 'band']
   const jamie: AthleteInfo = {
     age: 27, heightIn: 66, bodyweight: 152, experience: 'beginner', goals: ['strength', 'muscle'], daysPerWeek: 3, minutes: 60,
-    weekdays: [dow, (dow + 2) % 7, (dow + 4) % 7], equipment: gym, benchmarks: { squat: { weight: 115, reps: 8 }, bench: { weight: 75, reps: 8 }, deadlift: { weight: 145, reps: 6 } },
+    weekdays: [dow, (dow + 2) % 7, (dow + 4) % 7], equipment: gym, benchmarks: { squat: { weight: 115, reps: 8 }, bench: { weight: 75, reps: 8 }, deadlift: { weight: 145, reps: 6 } }, protein: 'sometimes', foodTracking: 'no',
   }
   const pat: AthleteInfo = {
     age: 68, heightIn: 64, bodyweight: 158, experience: 'some', goals: ['independence', 'general'], daysPerWeek: 2, minutes: 45,
@@ -44,6 +44,8 @@ export async function seed(db: MemoryDb) {
 
   await train(JAMIE, 'Strength Foundations', jamie, 35, 0.97)
   await train(PAT, 'Strong and Steady', pat, 21, 1, true)
+  const jamieApi = as(JAMIE)
+  await jamieApi.saveCycle(await jamieApi.me(), { on: true, share: 'phase', bleed: 5, periods: [{ start: addDays(today, -53), end: addDays(today, -49) }, { start: addDays(today, -25), end: addDays(today, -21) }] }, today)
   await coach.saveNote(JAMIE, 'Squat depth improved a lot in week 3. Keep an eye on bar path when the bench gets heavy.')
 
   async function train(who: string, name: string, info: AthleteInfo, daysBack: number, luck: number, knee = false) {

@@ -6,6 +6,11 @@ export interface Answers {
   energy?: 'low' | 'ok' | 'good'
   soreness?: 'none' | 'some' | 'a_lot'
   stress?: 'low' | 'some' | 'high'
+  eaten?: 'yes' | 'little' | 'no'
+  /** PMS or period symptoms are getting in the way today. */
+  pms?: boolean
+  /** They asked for a low recovery day themselves. */
+  lowDay?: boolean
   symptoms: Symptom[]
 }
 export type Symptom = 'chest_pain' | 'fainted' | 'breath' | 'dizzy' | 'racing_heart' | 'sick' | 'new_pain'
@@ -23,7 +28,7 @@ export type Advice =
 
 /** How many everyday signals were poor. */
 export function poorSignals(a: Answers) {
-  return [a.sleep === 'under5', a.energy === 'low', a.soreness === 'a_lot', a.stress === 'high'].filter(Boolean).length
+  return [a.sleep === 'under5', a.energy === 'low', a.soreness === 'a_lot', a.stress === 'high', a.eaten === 'no'].filter(Boolean).length
 }
 
 /**
@@ -36,9 +41,13 @@ export function advise(a: Answers, recent: Answers[] = [], slipping = false): Ad
   if (a.symptoms.length)
     return { level: 'stop', title: 'Rest today', text: 'Please do not train while you have this symptom. Move the workout to another day. If the symptom is new, gets worse or keeps coming back, talk to a doctor.' }
   const poor = poorSignals(a)
+  const food = a.eaten === 'no' ? ' Eat something before you lift if you can.' : ''
+  const small: Change = { sets: -1, loadPct: 0, rir: 1, rest: 0 }, big: Change = { sets: -1, loadPct: -10, rir: 1, rest: 30 }
+  if (a.lowDay) return { level: 'lighter', title: 'Low Recovery Day', text: 'You still train today, just with less of it.' + food, change: big }
+  if (a.pms) return { level: 'lighter', title: 'A Lighter Day for Today', text: 'You said your cycle is getting in the way today, so here is an easier version. If you feel better once you warm up, keep the plan.' + food, change: poor ? big : small }
   const pattern = recent.slice(0, 2).some(r => poorSignals(r) >= 2) && slipping
-  if (poor >= 3) return { level: 'lighter', title: 'A lighter day may suit you', text: 'Several things are working against you today. One less set, a little less weight and longer rests will still keep you moving forward.', change: { sets: -1, loadPct: -10, rir: 1, rest: 30 } }
-  if (poor === 2 || (poor === 1 && pattern)) return { level: 'lighter', title: 'You could ease off a little', text: 'You are not quite fresh today. Doing one less set of each exercise and stopping a rep earlier is a sensible choice.', change: { sets: -1, loadPct: 0, rir: 1, rest: 0 } }
+  if (poor >= 3) return { level: 'lighter', title: 'Make It a Low Recovery Day?', text: 'Several things are working against you today. One less set, a little less weight and longer rests will still keep you moving forward.' + food, change: big }
+  if (poor === 2 || (poor === 1 && pattern)) return { level: 'lighter', title: 'You Could Ease Off a Little', text: 'You are not quite fresh today. Doing one less set of each exercise and stopping a rep earlier is a sensible choice.' + food, change: small }
   return { level: 'go' }
 }
 

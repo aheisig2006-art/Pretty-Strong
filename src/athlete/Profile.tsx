@@ -3,7 +3,7 @@ import type { AthleteInfo, Health } from '../training/types'
 import { Confirm, Field, Page, Pick, RIR_HELP, Section, Sheet, height, useAction, useApp, useRoute, useWhileWaiting } from '../ui/kit'
 import { ColorChoice, Install } from '../ui/Options'
 import { getAlerts, setAlerts } from '../ui/timer'
-import { Basics, BenchmarkFields, EXPERIENCE, EquipmentFields, ExperienceField, GoalsField, goalLabel, HealthFields, ScheduleFields, Sharing, healthLabel } from './fields'
+import { Basics, BenchmarkFields, EXPERIENCE, EquipmentFields, ExperienceField, FOOD, FoodFields, GoalsField, PROTEIN, goalLabel, HealthFields, ScheduleFields, Sharing, healthLabel } from './fields'
 
 /** Enter the coach's code, see whose it is, then ask. The coach accepts on their side. */
 export function JoinCoach() {
@@ -14,7 +14,7 @@ export function JoinCoach() {
   useWhileWaiting(reloadMe, !!me.askedCoach)
   if (me.askedCoach) return <div className="card stack"><h2>Waiting for {me.askedCoach}</h2><p>{me.askedCoach} needs to accept you. Your workouts will show up here after that.</p>
     <button className="btn" disabled={busy} onClick={() => run(async () => { await api.cancelAsk(); await reloadMe() }, 'Request cancelled')}>Cancel request</button></div>
-  return <div className="card stack"><h2>Join your coach</h2>
+  return <div className="card stack"><h2>Join Your Coach</h2>
     <Field label="Your coach's code" hint="Often their first name."><input autoCapitalize="characters" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} /></Field>
     <button className="btn main full" disabled={busy || code.trim().length < 3} onClick={() => run(async () => setFrom((await api.findCoach(code)).name || 'Your coach'))}>Continue</button>
     {from && <Sheet title={`Train with ${from}`} onClose={() => setFrom('')}><Sharing coach={from} {...share} onChange={(recovery, health) => setShare({ recovery, health })} />
@@ -35,13 +35,14 @@ export function Profile() {
     ['Goals', (me.info.goals ?? []).map(goalLabel).join(', ') || 'Not chosen', <GoalsField info={info} set={set} />],
     ['Schedule', `${me.info.daysPerWeek ?? 3} days a week, ${me.info.minutes ?? 45} minutes`, <ScheduleFields info={info} set={set} />],
     ['Equipment', me.info.equipment?.length ? `${me.info.equipment.length} types` : 'None', <EquipmentFields info={info} set={set} />],
-    ['Known strength numbers', Object.keys(me.info.benchmarks ?? {}).length ? 'Added' : 'Not added', <BenchmarkFields info={info} set={set} />],
+    ['Food', [me.info.protein && `Protein: ${PROTEIN.find(p => p[0] === me.info.protein)?.[1].toLowerCase()}`, me.info.foodTracking && `Tracks food: ${FOOD.find(p => p[0] === me.info.foodTracking)?.[1].toLowerCase()}`].filter(Boolean).join(', ') || 'Not filled in', <FoodFields info={info} set={set} />],
+    ['PRs and Best Lifts', Object.keys(me.info.benchmarks ?? {}).length ? 'Added' : 'Not added', <BenchmarkFields info={info} set={set} />],
     ['Health', me.health?.items.length ? me.health.items.map(i => healthLabel(i.key)).join(', ') : 'Nothing added', <HealthFields health={health} set={setHealth} />],
   ]
   const open = rows.find(r => r[0] === edit)
   const alert = (p: Partial<typeof alerts>) => { const n = { ...alerts, ...p }; setA(n); setAlerts(n) }
   return <Page title={me.name}>
-    <div className="list">{rows.map(([t, v]) => <button key={t} onClick={() => setEdit(t)}><span className="grow"><span className="strong">{t}</span><br /><span className="soft">{v}</span></span><span className="chev">›</span></button>)}</div>
+    <div className="list"><a href="#recovery" onClick={() => window.scrollTo(0, 0)}><span className="grow"><span className="strong">Cycle Tracking</span><br /><span className="soft">{me.cycle?.on ? 'On' : 'Off'}</span></span><span className="chev">›</span></a>{rows.map(([t, v]) => <button key={t} onClick={() => setEdit(t)}><span className="grow"><span className="strong">{t}</span><br /><span className="soft">{v}</span></span><span className="chev">›</span></button>)}</div>
     {c ? <Section title="Your coach"><div className="card stack"><h3>{c.coachName}</h3>
       <Sharing coach={c.coachName} recovery={c.shareRecovery} health={c.shareHealth} onChange={(r, h) => run(async () => { await api.setSharing(r, h); await reloadMe() }, 'Sharing updated')} />
       <button className="btn danger" onClick={() => setLeaving(true)}>Stop training with {c.coachName}</button></div></Section> : <JoinCoach />}

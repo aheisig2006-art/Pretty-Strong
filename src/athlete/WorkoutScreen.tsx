@@ -4,6 +4,7 @@ import type { Prescribed, SetLog } from '../training/types'
 import { applyChange, lighter } from '../training/readiness'
 import { findRecords, nextTarget, previousSets, round5, type Pr } from '../training/strength'
 import { Icon, Page, Pick, RIR_HELP, Sheet, Stepper, clock, go, planText, plural, rest as restText, result, useApp } from '../ui/kit'
+import { PhaseLine } from './Cycle'
 import { useRestTimer } from '../ui/timer'
 
 type Draft = { weight: number | null; reps: number | null; seconds: number | null; rir: number | null }
@@ -70,19 +71,20 @@ export function WorkoutScreen({ workout: w, all }: { workout: FullWorkout; all: 
         <div className="row between"><button className="back" onClick={() => go(wasDone ? 'view-' + w.id : 'today')}>‹ {wasDone ? 'Back to results' : 'Leave and finish later'}</button>{!wasDone && w.startedAt && <Elapsed from={w.startedAt} />}</div>
         <div className="dots">{plan.map((x, i) => <button key={x.key} aria-label={`${x.name}${complete(x) ? ', finished' : ''}`} className={(i === at ? 'on' : '') + (complete(x) ? ' ok' : '')} onClick={() => move(i)}><i /></button>)}</div>
         <p className="soft">Exercise {at + 1} of {plan.length}{w.suggestionStatus === 'used' ? ', lighter day' : ''}</p>
+        {at === 0 && !wasDone && <PhaseLine />}
         <h1>{p.name}</h1>
         <p>{planText(p)}. Stop with about <b>{p.rir}</b> {p.rir === 1 ? 'rep' : 'reps'} left. Rest {restText(p.rest)}.</p>
         <div className="row wrap"><button className="btn small" onClick={() => setHelp('how')}>How to do it</button><button className="btn small" onClick={() => setHelp('rir')}>What is “reps left”?</button></div>
       </div>
       {p.notes && <p className="note"><b>{me.coaching?.coachName ?? 'Coach'}:</b> {p.notes}</p>}
 
-      {warm.length > 0 && !wasDone && <section className="stack tight"><h3>Warm-up sets</h3><div className="card" style={{ padding: 0 }}>{warm.map((s, i) => {
+      {warm.length > 0 && !wasDone && <section className="stack tight"><h3>Warm-Up Sets</h3><div className="card" style={{ padding: 0 }}>{warm.map((s, i) => {
         const on = !!logged('warmup', i + 1)
         return <div className="set" key={i}><div className="line"><span className="no">W{i + 1}</span><span className="grow num">{result({ ...s, seconds: null })}</span>
           <button className="tick" aria-pressed={on} aria-label={`Warm-up ${i + 1} done`} onClick={() => { if (on) api.unlogSet({ workoutId: w.id, key: p.key, kind: 'warmup', setNo: i + 1 }); else api.logSet({ workoutId: w.id, key: p.key, kind: 'warmup', setNo: i + 1, exId: p.exId, name: p.name, weight: s.weight, reps: s.reps, seconds: null, rir: null, status: 'done', reason: '', at: new Date().toISOString() }) }}><Icon name="check" /></button></div></div>
       })}</div></section>}
 
-      <section className="stack tight"><h3>Working sets</h3>
+      <section className="stack tight"><h3>Working Sets</h3>
         {targets[0].why && !wasDone && <p className="soft">{targets[0].why}</p>}
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>{Array.from({ length: n }, (_, k) => {
           const i = k + 1, l = logged('work', i), v = value(i), before = prev[Math.min(k, prev.length - 1)], big = openSet === i
@@ -117,6 +119,7 @@ export function WorkoutScreen({ workout: w, all }: { workout: FullWorkout; all: 
       {help === 'note' && <Note text={w.exNotes?.[p.key] ?? ''} onClose={() => setHelp(undefined)} onSave={t => { api.saveExNote(w.id, p.key, t); setHelp(undefined) }} />}
       {help === 'stop' && <CannotDo onClose={() => setHelp(undefined)} onPick={(reason, message) => {
         for (let i = 1; i <= n; i++) if (!logged('work', i)) save(i, { weight: null, reps: null, seconds: null, rir: null }, 'skipped', reason)
+        if (!wasDone) api.tellCoach(me, 'stopped', p.name)
         timer.clear()
         if (!message) { setHelp(undefined); if (!lastOne) move(at + 1) }
       }} onEnd={() => setHelp('finish')} onNext={() => { setHelp(undefined); if (!lastOne) move(at + 1) }} />}
@@ -167,11 +170,11 @@ function Finish({ w, past, plan, onClose }: { w: FullWorkout; past: SetLog[]; pl
   const total = plan.reduce((t, p) => t + p.sets, 0)
   const records: Pr[] = useMemo(() => findRecords([...past, ...mine]).filter(r => mine.some(l => l.at === r.at && l.exId === r.exId)), [past, mine])
   const mins = w.startedAt ? Math.round((Date.now() - +new Date(w.startedAt)) / 60000) : 0
-  return <Sheet title={mine.length >= total ? 'Workout complete' : 'End this workout?'} onClose={onClose}>
+  return <Sheet title={mine.length >= total ? 'Workout Complete' : 'End this workout?'} onClose={onClose}>
     <p>{plural(mine.length, 'set')} done of {total}{mins > 0 && mins < 300 ? ` in ${plural(mins, 'minute')}` : ''}.{mine.length < total && ' Anything you did not log is left blank, which is fine.'}</p>
     {records.length > 0 && <div className="note stack tight"><b>New personal {records.length === 1 ? 'best' : 'bests'}</b>{records.map((r, i) => <span key={i}>{r.name}: {r.text}</span>)}</div>}
     <fieldset role="radiogroup"><legend>How did it feel?</legend><div className="chips">{[['easy', 'Too easy'], ['right', 'About right'], ['hard', 'Too hard']].map(([v, t]) => <button key={v} type="button" className="chip" role="radio" aria-checked={feel === v} onClick={() => setFeel(v)}>{t}</button>)}</div></fieldset>
     <label className="field"><span>Anything to add? (optional)</span><textarea value={note} onChange={e => setNote(e.target.value)} /><small>{me.coaching ? `${me.coaching.coachName} will see this.` : ''}</small></label>
-    <button className="btn main big full" onClick={() => { api.finishWorkout(w, { feel: feel || undefined, note: note.trim() || undefined }); go('view-' + w.id) }}>Save and finish</button>
+    <button className="btn main big full" onClick={() => { api.finishWorkout(w, { feel: feel || undefined, note: note.trim() || undefined }); if (w.status !== 'done') api.tellCoach(me, mine.length < total * 0.6 ? 'short' : 'finished', w.title); go('view-' + w.id) }}>Save and finish</button>
   </Sheet>
 }

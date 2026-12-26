@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FullWorkout } from '../api/client'
 import { addDays } from '../training/strength'
 import { estimateMinutes } from '../training/generate'
+import type { AthleteInfo } from '../training/types'
 import type { Checkin } from '../api/types'
 import { SYMPTOMS, describeChange } from '../training/readiness'
 import { Page, Section, Sheet, Wait, day, go, plural, planText, result, useApp, useLoad, useWorkouts } from '../ui/kit'
@@ -9,6 +10,8 @@ import { ProgressView } from '../ui/Progress'
 import { CheckIn } from './CheckIn'
 import { WorkoutScreen } from './WorkoutScreen'
 import { Profile, JoinCoach } from './Profile'
+import { CycleCard, CycleOffer, PhaseLine } from './Cycle'
+import { DetailsCard } from './fields'
 
 export function AthleteApp({ route }: { route: string }) {
   const { me, today } = useApp()
@@ -22,11 +25,12 @@ export function AthleteApp({ route }: { route: string }) {
     return screen === 'workout' ? <WorkoutScreen key={id} workout={w} all={list} /> : <WorkoutDetail w={w} />
   }
   if (screen === 'training') return <Training list={list} />
-  if (screen === 'progress') return <Page title="Progress"><ProgressView workouts={list} today={today} /></Page>
+  if (screen === 'progress') return <Page title="Progress"><ProgressView workouts={list} today={today} info={me.info} mine /></Page>
   if (screen === 'recovery') return <Recovery />
   return <Today list={list} />
 }
 
+const needsDetails = (i: AthleteInfo) => !i.askedDetails && !i.protein && !i.foodTracking
 const minutes = (w: FullWorkout, extra: number) => estimateMinutes(w.prescription, extra)
 
 function Today({ list }: { list: FullWorkout[] }) {
@@ -45,21 +49,24 @@ function Today({ list }: { list: FullWorkout[] }) {
     {now ? <div className="card today stack">
       <div className="stack tight"><p className="soft">{open ? 'In progress' : "Today's Workout"}{now.weeks ? `, week ${now.week} of ${now.weeks}` : ''}</p><h1>{now.title}</h1>
         <p className="soft">{plural(now.prescription.length, 'exercise')}, about {minutes(now, extra)} minutes</p></div>
+      <PhaseLine />
       {now.notes && <p>{me.coaching?.coachName ?? 'Coach'}: {now.notes}</p>}
       <button className="btn main big full" onClick={() => (open || now.suggestionStatus ? go('workout-' + now.id) : setChecking(now))}>{open ? 'Resume Workout' : 'Start Workout'}</button>
       {now.suggestionStatus === 'pending' && <p className="soft">You asked for a lighter day. {me.coaching?.coachName} has not answered yet.</p>}
       {now.suggestionStatus === 'used' && now.suggestion && <p className="soft">Lighter day: {describeChange(now.suggestion).join(', ')}.</p>}
     </div>
-      : doneToday ? <div className="card stack"><h2>Done for today</h2><p>{doneToday.title} is finished. Nice work.</p><button className="btn" onClick={() => go('view-' + doneToday.id)}>See results</button></div>
-      : list.length ? <div className="card stack tight"><h2>No workout today</h2><p className="soft">{next ? `Next up: ${next.title} on ${day(next.date, true)}.` : 'Nothing else is planned yet. Your coach can add more.'}</p></div>
-      : me.coaching ? <div className="card stack tight"><h2>Your program is on its way</h2><p>{me.coaching.coachName} can now see your goals and will send your first workout here.</p></div>
+      : doneToday ? <div className="card stack"><h2>Done for Today</h2><p>{doneToday.title} is finished. Nice work.</p><button className="btn" onClick={() => go('view-' + doneToday.id)}>See results</button></div>
+      : list.length ? <div className="card stack tight"><h2>No Workout Today</h2><p className="soft">{next ? `Next up: ${next.title} on ${day(next.date, true)}.` : 'Nothing else is planned yet. Your coach can add more.'}</p></div>
+      : me.coaching ? <div className="card stack tight"><h2>Your Program Is on Its Way</h2><p>{me.coaching.coachName} can now see your goals and will send your first workout here.</p></div>
       : <JoinCoach />}
+    {!now && <PhaseLine />}
+    {!me.cycle && (me.info.age ?? 0) < 56 ? <CycleOffer /> : needsDetails(me.info) && <DetailsCard />}
 
     {now && <Section title="What you will do"><div className="list">{now.prescription.map(p => <div key={p.key}><span><span className="strong">{p.name}</span><br /><span className="soft">{planText(p)}</span></span></div>)}</div></Section>}
 
     {missed.length > 0 && <Section title="From earlier this week"><div className="list">{missed.map(w => <div key={w.id} style={{ flexWrap: 'wrap' }}>
       <span className="most"><span className="strong">{w.title}</span><br /><span className="soft">{day(w.date)}</span></span>
-      <span className="row"><button className="btn small" onClick={() => { api.moveWorkout(w.id, today); window.scrollTo(0, 0) }}>Do today</button><button className="btn small plain" onClick={() => api.skipWorkout(w.id, 'Skipped')}>Skip</button></span></div>)}</div></Section>}
+      <span className="row"><button className="btn small" onClick={() => { api.moveWorkout(w.id, today); window.scrollTo(0, 0) }}>Do today</button><button className="btn small plain" onClick={() => { api.skipWorkout(w.id, 'Skipped'); api.tellCoach(me, 'skipped', w.title) }}>Skip</button></span></div>)}</div></Section>}
     {now && next && <p className="soft">After this: {next.title}, {day(next.date, true)}.</p>}
     {checking && <CheckIn workout={checking} all={list} onClose={() => setChecking(undefined)} />}
   </Page>
@@ -116,8 +123,9 @@ function WorkoutDetail({ w }: { w: FullWorkout }) {
 }
 
 const WORD: Record<string, string> = { under5: 'Under 5 hours', '5to7': '5 to 7 hours', over7: 'Over 7 hours', low: 'Low', ok: 'Okay', good: 'Good', none: 'None', some: 'Some', a_lot: 'A lot', high: 'High' }
+const extra = ({ answers: a }: Checkin) => [...a.symptoms.map(s => SYMPTOMS[s]), a.pms && 'Cycle', a.eaten === 'no' && 'Not eaten', a.lowDay && 'Low day'].filter(Boolean) as string[]
 export const CheckinList = ({ items }: { items: Checkin[] }) => <div className="card"><table><thead><tr><th>Day</th><th>Sleep</th><th>Energy</th><th>Soreness</th><th>Stress</th></tr></thead><tbody>
-  {items.map((c, i) => <tr key={i}><td>{day(c.day).split(', ')[1]}{c.answers.symptoms.length > 0 && <><br /><span className="tag warn">{c.answers.symptoms.map(s => SYMPTOMS[s]).join(', ')}</span></>}</td>
+  {items.map((c, i) => <tr key={i}><td>{day(c.day).split(', ')[1]}{extra(c).map(t => <span key={t}><br /><span className="tag warn">{t}</span></span>)}</td>
     <td>{c.answers.sleep ? WORD[c.answers.sleep].replace(' hours', ' h') : '–'}</td><td>{WORD[c.answers.energy ?? ''] ?? '–'}</td><td>{WORD[c.answers.soreness ?? ''] ?? '–'}</td><td>{WORD[c.answers.stress ?? ''] ?? '–'}</td></tr>)}</tbody></table></div>
 
 function Recovery() {
@@ -125,8 +133,10 @@ function Recovery() {
   const { data, error } = useLoad(() => api.checkins(), [api])
   if (!data) return <Wait error={error} />
   return <Page title="Recovery">
+    <CycleCard />
+    <h2>Check-Ins</h2>
     <p className="soft">{me.coaching ? (me.coaching.shareRecovery ? `Shared with ${me.coaching.coachName}.` : `Private. ${me.coaching.coachName} cannot see these.`) : 'Only you can see these.'} {me.coaching && <a href="#profile">Change</a>}</p>
     {data.length ? <CheckinList items={data.slice(0, 20)} /> : <p className="card">Your check-ins before each workout will be listed here.</p>}
-    <div className="card stack tight"><h3>How check-ins are used</h3><p>One rough night changes nothing. When two or more things are off, you will be offered a slightly easier workout. It is always your choice to do less, and you can stop at any time.</p></div>
+    <div className="card stack tight"><h3>How Check-Ins Are Used</h3><p>One rough night changes nothing by itself. When two or more things are off, or your cycle is getting in the way, you will be offered an easier workout. You can also ask for a low recovery day yourself. It is always your choice to do less, and you can stop at any time.</p></div>
   </Page>
 }

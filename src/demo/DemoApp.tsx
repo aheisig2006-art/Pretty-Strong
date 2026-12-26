@@ -5,7 +5,7 @@ import { COACH_CODE, PEOPLE, seed } from './seed'
 import { Wait } from '../ui/kit'
 import { localDay } from '../training/strength'
 
-const KEY = 'training-app-demo-2'
+const KEY = 'training-app-demo-3'
 
 /** A try-it version with made-up people. Changes stay in this browser. */
 export function DemoApp() {

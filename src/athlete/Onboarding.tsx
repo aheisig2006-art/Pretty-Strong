@@ -2,11 +2,11 @@ import { useState } from 'react'
 import type { AthleteInfo, Health } from '../training/types'
 import { cleanCode } from '../api/client'
 import { Field, Pick, go, useAction, useApp, useRoute, useWhileWaiting } from '../ui/kit'
-import { AgeField, EquipmentQuick, ExperienceField, GoalsField, HealthFields, ScheduleFields, Sharing } from './fields'
+import { Basics, EquipmentQuick, ExperienceField, FoodFields, WhoSees, GoalsField, HealthFields, ScheduleFields, Sharing } from './fields'
 
-type Step = 'start' | 'experience' | 'goals' | 'schedule' | 'equipment' | 'health' | 'coach'
+type Step = 'start' | 'experience' | 'goals' | 'schedule' | 'equipment' | 'details' | 'health' | 'coach'
 
-/** Short on purpose. Everything else (height, known lifts, preferences) can be added in Profile. */
+/** Short on purpose. Everything else (known lifts, preferences, cycle) can be added in Profile. */
 export function Onboarding({ suggestedName }: { suggestedName: string }) {
   const { api, me, reloadMe, signOut } = useApp()
   const route = useRoute()
@@ -24,7 +24,7 @@ export function Onboarding({ suggestedName }: { suggestedName: string }) {
 
   if (me.askedToCoach) return <WaitingToCoach />
 
-  const steps: Step[] = ['start', 'experience', 'goals', 'schedule', 'equipment', 'health', ...(coach ? ['coach' as Step] : [])]
+  const steps: Step[] = ['start', 'experience', 'goals', 'schedule', 'equipment', 'details', 'health', ...(coach ? ['coach' as Step] : [])]
   const at = steps.indexOf(step), last = at === steps.length - 1
   const move = (s: Step) => { setStep(s); window.scrollTo(0, 0) }
 
@@ -35,7 +35,7 @@ export function Onboarding({ suggestedName }: { suggestedName: string }) {
     move('experience')
   })
   const finish = () => run(async () => {
-    await api.saveProfile(me, name, info, health.items.length || health.notes ? health : null)
+    await api.saveProfile(me, name, { ...info, askedDetails: true }, health.items.length || health.notes ? health : null)
     if (coach) await api.askCoach(code, name, share.recovery, share.health)
     go('today'); await reloadMe()
   })
@@ -48,10 +48,11 @@ export function Onboarding({ suggestedName }: { suggestedName: string }) {
         <Pick one on={role === 'train'} onClick={() => setRole('train')} title="I'm here to train" />
         <Pick one on={role === 'coach'} onClick={() => setRole('coach')} title="I'm a coach" /></div>}
       {role === 'train' && !me.coaching && !me.askedCoach && <Field label="Your coach's code" hint="Often their first name. No code? Leave this empty and add it later."><input autoCapitalize="characters" autoComplete="off" value={code} onChange={e => setCode(e.target.value)} /></Field>}</>],
-    experience: ['How much strength training have you done?', '', <><ExperienceField info={info} set={set} /><AgeField info={info} set={set} /></>],
+    experience: ['How much strength training have you done?', '', <ExperienceField info={info} set={set} />],
     goals: ['What do you want most?', 'Pick one or more.', <GoalsField info={info} set={set} />],
     schedule: ['When can you train?', '', <ScheduleFields info={info} set={set} />],
     equipment: ['Where will you train?', '', <EquipmentQuick info={info} set={set} />],
+    details: ['A Few Details About You', '', <><WhoSees coach={coach} /><Basics info={info} set={set} /><FoodFields info={info} set={set} /></>],
     health: ['Anything we should know about your health?', 'Optional and private. Your coach sees it only if you share it. If you are unsure about exercising, ask your doctor first.', <HealthFields health={health} set={setHealth} />],
     coach: [`Train with ${coach}`, '', <Sharing coach={coach} {...share} onChange={(recovery, h) => setShare({ recovery, health: h })} />],
   }

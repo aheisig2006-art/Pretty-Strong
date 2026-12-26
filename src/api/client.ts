@@ -3,7 +3,8 @@ import type { Answers } from '../training/readiness'
 import { schedule } from '../training/generate'
 import { addDays } from '../training/strength'
 import { titleCase } from '../training/title'
-import type { Asking, AthleteDetail, AthleteRow, Checkin, CoachRow, Me, Program } from './types'
+import { sharedCycle, type Cycle, type SharedCycle } from '../training/cycle'
+import type { Notice, NoticeKind, Asking, AthleteDetail, AthleteRow, Checkin, CoachRow, Me, Program } from './types'
 import { REMOVE, type Data, type Op, type Store } from './store'
 
 export const cleanCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -41,6 +42,16 @@ export function createApi(store: Store) {
   const wPath = (id: string, athlete = me) => `users/${athlete}/workouts/${id}`
   const asWorkouts = (d: Data[]) => (d as unknown as FullWorkout[]).map(tidyWorkout).sort((a, b) => a.date.localeCompare(b.date) || a.week - b.week)
 
+  /** Lets the other person know. If it cannot be sent, the thing it is about still went through. */
+  const tell = (to: string | undefined, name: string, kind: NoticeKind, about = '') => {
+    if (to && to !== me) void store.commit([{ type: 'set', path: `users/${to}/inbox/${newId()}`, data: { kind, from: me, name: name.slice(0, 80), about: about.slice(0, 80), at: new Date().toISOString(), read: false } }]).catch(() => {})
+  }
+  const myName = async () => String((await store.get('users/' + me))?.name ?? 'Your coach')
+  const shareCycle = (who: Me, c: Cycle, today: string): Op => {
+    const s = who.coaching && c.shareWith === who.coaching.coachId ? sharedCycle(c, today) : null
+    return s ? { type: 'set', path: `users/${me}/shared/cycle`, data: clean({ ...s, coachId: who.coaching!.coachId }) } : { type: 'delete', path: `users/${me}/shared/cycle` }
+  }
+
   const codesOf = async (coach: string) => (await store.list('codes', [['coachId', '==', coach]])).map(c => String(c.id))
   const freeCode = async (raw: string) => {
     const code = cleanCode(raw)
@@ -55,11 +66,12 @@ export function createApi(store: Store) {
     onSaveError(f: (e: Error) => void) { failures.add(f); return () => { failures.delete(f) } },
 
     async me(): Promise<Me> {
-      const [u, role, link, health, asked, coachAsk] = await Promise.all(['users/' + me, 'roles/' + me, 'coaching/' + me, `users/${me}/private/health`, 'requests/' + me, 'coachRequests/' + me].map(p => store.get(p)))
+      const [u, role, link, health, asked, coachAsk, cycle] = await Promise.all(['users/' + me, 'roles/' + me, 'coaching/' + me, `users/${me}/private/health`, 'requests/' + me, 'coachRequests/' + me, `users/${me}/private/cycle`].map(p => store.get(p)))
       return {
         id: me, name: String(u?.name ?? ''), isOwner: !!role?.owner, isCoach: !!role?.coach, onboarded: !!u?.onboarded, info: (u?.info ?? {}) as AthleteInfo,
         health: health ? { items: health.items, notes: health.notes } as Health : null,
-        coaching: link ? { coachName: String(link.coachName), shareHealth: !!link.shareHealth, shareRecovery: !!link.shareRecovery, extraRest: Number(link.extraRest), adjustMode: link.adjustMode as 'athlete' | 'coach' } : null,
+        cycle: cycle ? ({ share: 'none', ...cycle, periods: cycle.periods ?? [] } as unknown as Cycle) : null,
+        coaching: link ? { coachId: String(link.coachId), coachName: String(link.coachName), shareHealth: !!link.shareHealth, shareRecovery: !!link.shareRecovery, extraRest: Number(link.extraRest), adjustMode: link.adjustMode as 'athlete' | 'coach' } : null,
         askedCoach: asked ? String(asked.coachName) : null, askedToCoach: !!coachAsk,
       }
     },
@@ -67,7 +79,7 @@ export function createApi(store: Store) {
     async saveProfile(who: Me, name: string, info: AthleteInfo, health: Health | null, onboarded = true) {
       const n = name.trim().slice(0, 80)
       if (!n) throw new Error('Please enter your name.')
-      const ops: Op[] = [{ type: 'set', path: `users/${me}`, data: { name: n, onboarded, info: clean({ ...info, color: who.info.color }) } }]
+      const ops: Op[] = [{ type: 'set', path: `users/${me}`, data: { name: n, onboarded, info: clean({ ...info, color: who.info.color, hideStats: who.info.hideStats }) } }]
       if (health) ops.push({ type: 'set', path: `users/${me}/private/health`, data: { ...clean(health) } })
       if (who.coaching) ops.push({ type: 'update', path: `coaching/${me}`, data: { athleteName: n } })
       if (who.isCoach || who.isOwner) {
@@ -77,8 +89,34 @@ export function createApi(store: Store) {
       await store.commit(ops)
     },
 
-    async saveColor(who: Me, color: Color) {
-      await store.commit([{ type: 'set', path: `users/${me}`, data: { name: who.name, onboarded: who.onboarded, info: clean({ ...who.info, color }) } }])
+    /** For one-tap choices that are saved straight away. */
+    async saveInfo(who: Me, patch: Partial<AthleteInfo>) {
+      await store.commit([{ type: 'set', path: `users/${me}`, data: { name: who.name, onboarded: who.onboarded, info: clean({ ...who.info, ...patch }) } }])
+    },
+    saveColor(who: Me, color: Color) { return this.saveInfo(who, { color }) },
+
+    // ---- cycle. Dates stay in a private document. The coach can only read the separate shared one.
+    async saveCycle(who: Me, c: Cycle, today: string) {
+      const next: Cycle = { ...c, shareWith: c.share === 'none' ? null : who.coaching?.coachId ?? null }
+      if (!next.shareWith) next.share = 'none'
+      await store.commit([{ type: 'set', path: `users/${me}/private/cycle`, data: { ...clean(next) } }, shareCycle(who, next, today)])
+    },
+    /** Phases move on by themselves, so the coach's copy is brought up to date when the athlete opens the app. */
+    refreshCycle(who: Me, today: string) {
+      if (who.cycle?.on && who.cycle.share !== 'none' && who.coaching) void store.commit([shareCycle(who, who.cycle, today)]).catch(() => {})
+    },
+    deleteCycle: () => store.commit([{ type: 'delete', path: `users/${me}/shared/cycle` }, { type: 'set', path: `users/${me}/private/cycle`, data: { on: false, periods: [], share: 'none' } }]),
+
+    // ---- notices
+    watchNotices: (cb: (n: Notice[]) => void) => store.watch(`users/${me}/inbox`, d => cb((d as unknown as Notice[]).sort((a, b) => b.at.localeCompare(a.at))), () => cb([])),
+    /** Marks everything seen and keeps the list short. */
+    async readNotices(list: Notice[]) {
+      const ops: Op[] = [...list.slice(0, 60).filter(n => !n.read).map((n): Op => ({ type: 'update', path: `users/${me}/inbox/${n.id}`, data: { read: true } })), ...list.slice(60).map((n): Op => ({ type: 'delete', path: `users/${me}/inbox/${n.id}` }))]
+      if (ops.length) await store.commit(ops)
+    },
+    tellCoach(who: Me, kind: NoticeKind, about = '') {
+      if (kind === 'unwell' && !who.coaching?.shareRecovery) return
+      tell(who.coaching?.coachId, who.name, kind, about)
     },
 
     // ---- joining a coach: the athlete asks with the coach's code, then the coach accepts
@@ -93,6 +131,7 @@ export function createApi(store: Store) {
       if (await store.get(`coaching/${me}`)) throw new Error('You already have a coach. Leave that coach first, then enter the new code.')
       const c = await this.findCoach(raw)
       await store.commit([{ type: 'set', path: `requests/${me}`, data: { coachId: c.id, coachName: c.name, athleteName: myName.trim().slice(0, 80), shareHealth, shareRecovery, code: c.code, createdAt: new Date() } }])
+      tell(c.id, myName.trim(), 'join')
       return c.name
     },
     cancelAsk: () => store.commit([{ type: 'delete', path: `requests/${me}` }]),
@@ -106,10 +145,15 @@ export function createApi(store: Store) {
         { type: 'set', path: `coaching/${id}`, data: { coachId, coachName, athleteId: id, athleteName, shareHealth, shareRecovery, extraRest: 0, adjustMode: 'athlete', startedAt: new Date() } },
         { type: 'delete', path: `requests/${id}` },
       ])
+      tell(id, String(coachName), 'accepted')
     },
     declineAthlete: (id: string) => store.commit([{ type: 'delete', path: `requests/${id}` }]),
     setSharing: (shareRecovery: boolean, shareHealth: boolean) => store.commit([{ type: 'update', path: `coaching/${me}`, data: { shareRecovery, shareHealth } }]),
-    endCoaching: (athlete = me) => store.commit([{ type: 'delete', path: `coaching/${athlete}` }]),
+    async endCoaching(athlete = me) {
+      // What a coach could see of the cycle goes away with the coach.
+      const c = athlete === me ? await store.get(`users/${me}/private/cycle`) : null
+      await store.commit([{ type: 'delete', path: `coaching/${athlete}` }, ...(c ? [{ type: 'delete', path: `users/${me}/shared/cycle` }, { type: 'update', path: `users/${me}/private/cycle`, data: { share: 'none', shareWith: null } }] as Op[] : [])])
+    },
 
     // ---- training
     watchWorkouts: (athlete: string, cb: (w: FullWorkout[]) => void, fail: (e: Error) => void) => store.watch(`users/${athlete}/workouts`, d => cb(asWorkouts(d)), fail),
@@ -152,15 +196,15 @@ export function createApi(store: Store) {
     async athlete(id: string): Promise<AthleteDetail | null> {
       const link = await store.get(`coaching/${id}`).catch(() => null)
       if (!link) return null
-      const [u, programs, notes, health, checkins] = await Promise.all([
+      const [u, programs, notes, health, checkins, cycle] = await Promise.all([
         store.get(`users/${id}`), store.list(`users/${id}/programs`), store.get(`coachNotes/${me}/athletes/${id}`),
-        link.shareHealth ? store.get(`users/${id}/private/health`) : null, link.shareRecovery ? this.checkins(id) : [],
+        link.shareHealth ? store.get(`users/${id}/private/health`) : null, link.shareRecovery ? this.checkins(id) : [], store.get(`users/${id}/shared/cycle`).catch(() => null),
       ])
       return {
         id, name: String(u?.name || link.athleteName || 'New athlete'), info: (u?.info ?? {}) as AthleteInfo, onboarded: !!u?.onboarded,
         health: health ? ({ items: health.items, notes: health.notes } as Health) : null, shareHealth: !!link.shareHealth, shareRecovery: !!link.shareRecovery,
         extraRest: Number(link.extraRest), adjustMode: link.adjustMode as 'athlete' | 'coach', notes: String(notes?.body ?? ''),
-        programs: (programs as unknown as Program[]).map(p => ({ ...named(p), plan: tidyPlan(p.plan) })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), checkins,
+        programs: (programs as unknown as Program[]).map(p => ({ ...named(p), plan: tidyPlan(p.plan) })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), checkins, cycle: cycle as unknown as SharedCycle | null,
       }
     },
     saveNote: (athlete: string, body: string) => store.commit([{ type: 'set', path: `coachNotes/${me}/athletes/${athlete}`, data: { body } }]),
@@ -190,12 +234,17 @@ export function createApi(store: Store) {
           }),
         })),
       ])
+      tell(athlete, await myName(), programs.some(x => x.id === p.id && x.status === 'active') ? 'program_updated' : 'program', p.name)
       return next.length
     },
-    updateWorkout: (athlete: string, id: string, title: string, notes: string, date: string, prescription: Prescribed[]) =>
-      store.commit([{ type: 'update', path: wPath(id, athlete), data: { title: titleCase(title), notes, date, prescription: clean(prescription) } }]),
-    decide: (athlete: string, id: string, approve: boolean, change: Change | null) =>
-      store.commit([{ type: 'update', path: wPath(id, athlete), data: { suggestionStatus: approve ? 'used' : 'declined', ...(change ? { suggestion: change } : {}) } }]),
+    async updateWorkout(athlete: string, id: string, title: string, notes: string, date: string, prescription: Prescribed[]) {
+      await store.commit([{ type: 'update', path: wPath(id, athlete), data: { title: titleCase(title), notes, date, prescription: clean(prescription) } }])
+      tell(athlete, await myName(), 'workout_changed', titleCase(title))
+    },
+    async decide(athlete: string, id: string, approve: boolean, change: Change | null) {
+      await store.commit([{ type: 'update', path: wPath(id, athlete), data: { suggestionStatus: approve ? 'used' : 'declined', ...(change ? { suggestion: change } : {}) } }])
+      tell(athlete, await myName(), approve ? 'approved' : 'kept')
+    },
 
     // ---- owner: approves coaches and hands out their codes
     askToCoach: (who: Me, name: string) => {
