@@ -1,5 +1,6 @@
-import type { AthleteInfo, Avoid, Equip, Exercise, Experience, Goal, Health, Pattern, Plan, Prescribed, ProgramDay, ProgramWeek } from './types'
-import { LIBRARY, usable } from './library'
+import type { AthleteInfo, Avoid, Equip, Exercise, Experience, Goal, Health, Pattern, Plan, Prescribed, ProgramDay, ProgramWeek, Style } from './types'
+import { HYPERTROPHY, HYPERTROPHY_DAYS, type Slot } from './hypertrophy'
+import { BY_ID, LIBRARY, usable } from './library'
 import { addDays, weightFor } from './strength'
 
 /*
@@ -22,6 +23,8 @@ export interface GenOptions {
   weeks?: number
   /** Made by the person themselves, with no coach to look it over. */
   self?: boolean
+  /** Strength and hypertrophy are built differently. General follows the person's goals. */
+  style?: Style
 }
 
 const SPLITS: Record<string, { title: string; slots: Pattern[] }> = {
@@ -50,7 +53,7 @@ export function healthEffects(health?: Health | null) {
 }
 
 function pick(pattern: Pattern, used: Set<string>, today: Set<string>, equip: Equip[], exp: Experience, avoid: Avoid[], goals: Goal[]): Exercise | null {
-  const ok = LIBRARY.filter(e => e.pattern === pattern && usable(e, equip) && e.level <= LEVEL[exp] && !today.has(e.id) && !e.stress.some(s => avoid.includes(s)))
+  const ok = LIBRARY.filter(e => !e.extra && e.pattern === pattern && usable(e, equip) && e.level <= LEVEL[exp] && !today.has(e.id) && !e.stress.some(s => avoid.includes(s)))
   if (!ok.length) return null
   const score = (e: Exercise) => {
     let s = 0
@@ -68,7 +71,6 @@ function pick(pattern: Pattern, used: Set<string>, today: Set<string>, equip: Eq
 
 function repsFor(e: Exercise, goals: Goal[], exp: Experience, main: boolean): [number, number] {
   if (e.pattern === 'balance') return [10, 20]
-  if (e.pattern === 'mobility') return [6, 10]
   if (e.bodyweight) return [6, 15]
   if (!e.compound) return [10, 15]
   const strength = goals.includes('strength') || goals.includes('athletic')
@@ -120,9 +122,10 @@ function startWeight(e: Exercise, max: number, reps: number, rir: number) {
 
 const BENCH_FOR: Record<string, string> = { back_squat: 'squat', bench_press: 'bench', deadlift: 'deadlift', ohp: 'ohp' }
 
-export function generatePlan({ info, health, avoid = [], weeks, self }: GenOptions): Plan {
+export function generatePlan({ info, health, avoid = [], weeks, self, style = 'general' }: GenOptions): Plan {
   const exp = info.experience ?? 'none'
-  const goals = info.goals ?? []
+  const goals: Goal[] = [...(info.goals ?? []).filter(g => style !== 'hypertrophy' || (g !== 'strength' && g !== 'athletic')), ...(style === 'strength' ? ['strength' as const] : [])]
+  const muscle = style === 'hypertrophy'
   const equip = info.equipment ?? []
   const nDays = Math.max(1, Math.min(5, info.daysPerWeek ?? 3))
   const minutes = info.minutes ?? 45
@@ -131,7 +134,6 @@ export function generatePlan({ info, health, avoid = [], weeks, self }: GenOptio
   const extraRest = h.moreRest ? 60 : 0
   const summary: string[] = []
   const wantBalance = goals.includes('balance') || goals.includes('independence') || (info.age ?? 0) >= 65
-  const wantMobility = goals.includes('mobility')
   const block = blockWeeks(exp, weeks ?? (isNew(exp) || exp === 'beginner' ? 6 : 5))
     // With nobody watching their form, the hardest weeks stay a little easier.
     .map(w => (self ? { ...w, rir: Math.max(2, w.rir) } : w))
@@ -140,34 +142,37 @@ export function generatePlan({ info, health, avoid = [], weeks, self }: GenOptio
   const weekdays = info.weekdays && info.weekdays.length >= nDays ? [...info.weekdays].sort().slice(0, nDays) : DEFAULT_WEEKDAYS[nDays]
   const used = new Set<string>()
 
-  const days: ProgramDay[] = BY_DAYS[nDays].map((k, di) => {
+  const days: ProgramDay[] = (muscle ? HYPERTROPHY_DAYS : BY_DAYS)[nDays].map((k, di) => {
     const today = new Set<string>()
     const list: Prescribed[] = []
-    const add = (pattern: Pattern, main: boolean) => {
-      let e = pick(pattern, used, today, equip, exp, avoidAll, goals)
+    const add = (pattern: Pattern, main: boolean, slot?: Slot) => {
+      const fits = (id: string) => usable(BY_ID[id], equip) && BY_ID[id].level <= LEVEL[exp] && !today.has(id) && !BY_ID[id].stress.some(s => avoidAll.includes(s))
+      const first = slot?.ids.find(fits)
+      let e = first ? BY_ID[first] : pick(pattern, used, today, equip, exp, avoidAll, goals)
       if (!e && FALLBACK[pattern]) e = pick(FALLBACK[pattern]!, used, today, equip, exp, avoidAll, goals)
       if (!e) return
       today.add(e.id)
-      const [repLo, repHi] = repsFor(e, goals, exp, main)
+      const [repLo, repHi] = slot && !e.bodyweight ? slot.reps : repsFor(e, goals, exp, main)
       const bm = info.benchmarks?.[BENCH_FOR[e.id]]
       const max = bm?.weight ? bm.weight * (bm.reps > 1 ? 1 + bm.reps / 30 : 1) : 0
-      const skill = e.pattern === 'balance' || e.pattern === 'mobility'
+      const skill = e.pattern === 'balance'
       list.push(makeExercise(e, {
-        sets: skill ? 2 : main && !isNew(exp) ? baseSets + (goals.includes('strength') ? 1 : 0) : baseSets, repLo, repHi, rir: block[0].rir, rest: restFor(e, repHi) + (skill ? 0 : extraRest),
+        sets: skill ? 2 : slot ? Math.min(slot.sets, baseSets) : main && !isNew(exp) ? baseSets + (goals.includes('strength') ? 1 : 0) : baseSets, repLo, repHi, rir: block[0].rir, rest: restFor(e, repHi) + (skill ? 0 : extraRest),
         weight: startWeight(e, max, repHi, block[0].rir), warmups: main && !e.bodyweight ? 2 : 0,
       }))
     }
-    if (wantMobility) add('mobility', false)
     if (wantBalance && !avoidAll.includes('standing')) add('balance', false)
-    const slots = SPLITS[k].slots
-    slots.forEach((s, i) => add(s, i === 0 || (i === 1 && !isNew(exp))))
+    const isMain = (i: number) => i === 0 || (i === 1 && !isNew(exp))
+    if (muscle) HYPERTROPHY[k].slots.forEach((s, i) => add(s.pattern, isMain(i), s))
+    else SPLITS[k].slots.forEach((s, i) => add(s, isMain(i)))
     // Trim from the end until it fits the time available, keeping at least three exercises.
     while (list.length > 3 && estimateMinutes(list) > minutes) list.pop()
     list.forEach(p => used.add(p.exId))
-    return { id: `d${di + 1}`, title: SPLITS[k].title, weekday: weekdays[di], notes: '', exercises: list }
+    return { id: `d${di + 1}`, title: (muscle ? HYPERTROPHY : SPLITS)[k].title, weekday: weekdays[di], notes: '', exercises: list }
   })
 
   summary.push(`${nDays} ${nDays === 1 ? 'day' : 'days'} a week, up to ${minutes} minutes each.`)
+  if (muscle) summary.push('Built for muscle, following RP Strength\'s public guides: mostly 8 to 20 reps, most muscles worked at least twice a week, and harder sets as the weeks go on. The exercise choices and extra glute work are ours.')
   if (isNew(exp)) summary.push('Two working sets per exercise to start, using simple exercises, so there is time to learn them well.')
   if (block.some(w => w.recovery)) summary.push('Effort builds for four weeks, then week 5 is lighter so fatigue can drop.')
   else summary.push(self ? 'No lighter week is planned, because newer lifters rarely need one. If you have a rough day, the check-in can make that workout easier.' : 'No lighter week is planned. Newer lifters rarely need one on a schedule; add one if they look worn down.')

@@ -12,7 +12,7 @@ const ex = (id: string, name: string, pattern: Pattern, main: Muscle, needs: Equ
 const C = { compound: true }
 const BW = { bodyweight: true }
 
-export const LIBRARY: Exercise[] = [
+const CORE: Exercise[] = [
   // Squat
   ex('back_squat', 'Barbell back squat', 'squat', 'quads', ['barbell'], 'Rest the bar across your upper back. Sit down between your hips, keep your whole foot on the floor, then stand up.', { ...C, level: 2, also: ['glutes'], stress: ['knee', 'back', 'standing'] }),
   ex('front_squat', 'Barbell front squat', 'squat', 'quads', ['barbell'], 'Hold the bar on the front of your shoulders with elbows high. Sit straight down and stand up.', { ...C, level: 3, also: ['glutes'], stress: ['knee', 'wrist', 'standing'] }),
@@ -114,6 +114,117 @@ export const LIBRARY: Exercise[] = [
   ex('open_book', 'Lying upper-back rotation', 'mobility', 'mobility', [], 'Lie on your side with knees bent. Open your top arm toward the floor behind you, then return.', { ...BW, perSide: true, stress: ['floor'] }),
   ex('seated_rotation', 'Seated upper-back rotation', 'mobility', 'mobility', [], 'Sit tall with arms crossed. Turn slowly to one side as far as is comfortable, then the other.', { ...BW, perSide: true }),
 ]
+
+/**
+ * The fuller list. Coaches pick from these, and the hypertrophy program uses them by name.
+ * The general program maker sticks to the list above, so it stays simple for new lifters.
+ */
+const MORE: Exercise[] = [
+  // Squat
+  ex('high_bar_squat', 'High bar squat', 'squat', 'quads', ['barbell'], 'Rest the bar on top of your upper back. Stay tall, let your knees travel forward, and sit as deep as you can control.', { ...C, level: 2, also: ['glutes'], stress: ['knee', 'back', 'standing'] }),
+  ex('low_bar_squat', 'Low bar squat', 'squat', 'quads', ['barbell'], 'Rest the bar a little lower, across the back of your shoulders. Lean forward slightly, sit your hips back and down, then drive up.', { ...C, level: 3, also: ['glutes', 'hamstrings'], stress: ['knee', 'back', 'standing', 'shoulder'] }),
+  ex('pause_squat', 'Pause squat', 'squat', 'quads', ['barbell'], 'Squat down and hold still at the bottom for two seconds. Stay tight, then stand up.', { ...C, level: 3, also: ['glutes'], stress: ['knee', 'back', 'standing'] }),
+  ex('tempo_squat', 'Tempo squat', 'squat', 'quads', ['barbell'], 'Take three seconds to go down, then stand up at a normal speed. Use less weight than usual.', { ...C, level: 2, also: ['glutes'], stress: ['knee', 'back', 'standing'] }),
+  ex('pin_squat', 'Pin squat', 'squat', 'quads', ['barbell'], 'Set the safety bars at your bottom position. Lower the bar until it rests on them, stay tight, then stand up.', { ...C, level: 3, also: ['glutes'], stress: ['knee', 'back', 'standing'] }),
+  ex('box_squat', 'Barbell box squat', 'squat', 'quads', ['barbell'], 'Sit back onto a box under control. Stay tight, pause, then stand up. Do not drop onto it.', { ...C, level: 2, also: ['glutes', 'hamstrings'], stress: ['back', 'standing'] }),
+  ex('smith_squat', 'Smith machine squat', 'squat', 'quads', ['machine'], 'Set your feet slightly in front of the bar. Sit straight down, then press through your whole foot.', { ...C, also: ['glutes'], stress: ['knee', 'standing'] }),
+  ex('belt_squat', 'Belt squat', 'squat', 'quads', ['machine'], 'Wear the belt low on your hips. Stay tall, sit down deep, then stand up.', { ...C, also: ['glutes'], stress: ['knee', 'standing'] }),
+  ex('pendulum_squat', 'Pendulum squat', 'squat', 'quads', ['machine'], 'Keep your back flat on the pad. Sink as deep as you can control, then press up.', { ...C, level: 2, also: ['glutes'], stress: ['knee', 'standing'] }),
+  ex('heel_goblet_squat', 'Heel-elevated goblet squat', 'squat', 'quads', ['dumbbell'], 'Stand with your heels on small plates and a dumbbell at your chest. Sit straight down, then stand up.', { ...C, also: ['glutes'], stress: ['knee', 'standing'] }),
+  ex('sumo_squat', 'Dumbbell sumo squat', 'squat', 'glutes', ['dumbbell'], 'Take a wide stance with toes turned out and hold one dumbbell between your legs. Sit down, then stand and squeeze.', { ...C, also: ['quads'], stress: ['knee', 'standing'] }),
+  // Single leg
+  ex('bulgarian_split_squat', 'Bulgarian split squat', 'lunge', 'quads', ['dumbbell', 'bench'], 'Rest your back foot on a bench. Lower your back knee toward the floor, then push up through your front foot.', { ...C, perSide: true, level: 2, also: ['glutes'], stress: ['knee', 'standing'] }),
+  ex('smith_split_squat', 'Smith machine split squat', 'lunge', 'quads', ['machine'], 'Take a long step under the bar. Lower your back knee toward the floor, then push up. Finish one side, then switch.', { ...C, perSide: true, also: ['glutes'], stress: ['knee', 'standing'] }),
+  ex('walking_lunge', 'Dumbbell walking lunge', 'lunge', 'glutes', ['dumbbell'], 'Step forward, lower your back knee toward the floor, then step through into the next one.', { ...C, perSide: true, level: 2, also: ['quads'], stress: ['knee', 'standing'] }),
+  ex('db_reverse_lunge', 'Dumbbell reverse lunge', 'lunge', 'glutes', ['dumbbell'], 'Step back and lower your back knee toward the floor. Push through your front foot to stand.', { ...C, perSide: true, level: 2, also: ['quads'], stress: ['knee', 'standing'] }),
+  ex('deficit_reverse_lunge', 'Deficit reverse lunge', 'lunge', 'glutes', ['dumbbell'], 'Stand on a low plate or step. Step back and down for a deeper stretch, then return to standing.', { ...C, perSide: true, level: 3, also: ['quads'], stress: ['knee', 'standing'] }),
+  ex('db_step_up', 'Dumbbell step-up', 'lunge', 'glutes', ['dumbbell'], 'Put your whole foot on a sturdy step. Lean forward slightly, stand up with that leg, then lower slowly.', { ...C, perSide: true, also: ['quads'], stress: ['knee', 'standing'] }),
+  ex('single_leg_press', 'Single-leg press', 'lunge', 'quads', ['machine'], 'Press with one foot in the middle of the platform. Lower as far as you can control without your hips lifting.', { ...C, perSide: true, also: ['glutes'], stress: ['knee'] }),
+  // Hinge
+  ex('sumo_deadlift', 'Sumo deadlift', 'hinge', 'glutes', ['barbell'], 'Take a wide stance with toes out and grip inside your knees. Push the floor apart and stand tall.', { ...C, level: 3, also: ['hamstrings', 'quads', 'back'], stress: ['back', 'standing'] }),
+  ex('trap_bar_deadlift', 'Trap bar deadlift', 'hinge', 'glutes', ['barbell'], 'Stand in the middle of the bar and grip the handles. Push the floor away and stand tall.', { ...C, level: 2, also: ['quads', 'hamstrings', 'back'], stress: ['back', 'standing'] }),
+  ex('pause_deadlift', 'Pause deadlift', 'hinge', 'hamstrings', ['barbell'], 'Lift the bar just off the floor and hold for two seconds. Then finish standing up.', { ...C, level: 3, also: ['glutes', 'back'], stress: ['back', 'standing'] }),
+  ex('deficit_deadlift', 'Deficit deadlift', 'hinge', 'hamstrings', ['barbell'], 'Stand on a low plate so the bar starts lower. Keep your back flat and push the floor away.', { ...C, level: 3, also: ['glutes', 'back'], stress: ['back', 'standing'] }),
+  ex('rack_pull', 'Rack pull', 'hinge', 'glutes', ['barbell'], 'Set the bar on safety bars just below your knees. Tighten your trunk, then stand tall.', { ...C, level: 2, also: ['hamstrings', 'back'], stress: ['back', 'standing'] }),
+  ex('stiff_leg_deadlift', 'Stiff-legged deadlift', 'hinge', 'hamstrings', ['barbell'], 'Keep your knees almost straight. Push your hips back and lower the bar until you feel a deep stretch, then stand up.', { ...C, level: 3, also: ['glutes'], stress: ['back', 'standing'] }),
+  ex('single_leg_rdl', 'Single-leg Romanian deadlift', 'hinge', 'hamstrings', ['dumbbell'], 'Balance on one leg and push your hips back as the other leg reaches behind you. Hold a rail if you need to.', { ...C, perSide: true, level: 3, also: ['glutes'], stress: ['back', 'standing'] }),
+  ex('good_morning', 'Barbell good morning', 'hinge', 'hamstrings', ['barbell'], 'With the bar on your upper back and soft knees, push your hips back until you feel a stretch, then stand up. Start light.', { ...C, level: 3, also: ['glutes'], stress: ['back', 'standing'] }),
+  ex('back_extension_45', '45-degree back extension', 'hinge', 'hamstrings', ['machine'], 'Set the pad just below your hips. Fold forward, then squeeze your glutes to come up. Hold a weight when it gets easy.', { ...C, ...BW, also: ['glutes'], stress: ['back'] }),
+  ex('kb_swing', 'Kettlebell swing', 'hinge', 'glutes', ['dumbbell'], 'Push your hips back, then snap them forward so the weight floats to chest height. Your arms only guide it.', { ...C, level: 2, also: ['hamstrings'], stress: ['back', 'standing'] }),
+  // Hamstring curl
+  ex('seated_leg_curl', 'Seated leg curl', 'hamcurl', 'hamstrings', ['machine'], 'Lock the pad snugly over your thighs and lean forward slightly. Curl your heels under you, then return slowly.'),
+  ex('lying_leg_curl', 'Lying leg curl', 'hamcurl', 'hamstrings', ['machine'], 'Keep your hips pressed into the pad. Curl your heels toward you, then lower slowly.'),
+  ex('nordic_curl', 'Nordic curl', 'hamcurl', 'hamstrings', [], 'Kneel with your heels held down. Lower your body forward as slowly as you can, then push off your hands to return.', { ...BW, level: 3, stress: ['knee', 'floor'] }),
+  // Glutes
+  ex('machine_hip_thrust', 'Machine hip thrust', 'glute', 'glutes', ['machine'], 'Set the pad across your hips. Drive up until your body is flat, squeeze for a second, then lower.', { ...C, also: ['hamstrings'] }),
+  ex('single_leg_hip_thrust', 'Single-leg hip thrust', 'glute', 'glutes', ['bench'], 'Rest your upper back on a bench with one foot down. Drive your hips up, squeeze, then lower.', { ...C, ...BW, perSide: true, level: 2, also: ['hamstrings'] }),
+  ex('barbell_glute_bridge', 'Barbell glute bridge', 'glute', 'glutes', ['barbell'], 'Lie on the floor with a padded bar across your hips. Drive your hips up, squeeze, then lower.', { ...C, also: ['hamstrings'], stress: ['floor'] }),
+  ex('cable_kickback', 'Cable glute kickback', 'glute', 'glutes', ['cable'], 'Strap one ankle to a low cable and lean forward. Push your leg back and up, squeeze, then return slowly.', { perSide: true, stress: ['standing'] }),
+  ex('machine_kickback', 'Machine glute kickback', 'glute', 'glutes', ['machine'], 'Press the plate back with one foot until your hip is straight. Squeeze, then return slowly.', { perSide: true }),
+  ex('cable_abduction', 'Cable hip abduction', 'glute', 'glutes', ['cable'], 'Strap your outside ankle to a low cable. Lift that leg out to the side, then return slowly.', { perSide: true, stress: ['standing'] }),
+  // Quad isolation and inner thigh
+  ex('single_leg_extension', 'Single-leg extension', 'quadiso', 'quads', ['machine'], 'Straighten one knee until your leg is level, pause, then lower slowly.', { perSide: true, stress: ['knee'] }),
+  ex('sissy_squat', 'Sissy squat', 'quadiso', 'quads', [], 'Hold something steady. Lean back in one line from knees to shoulders as your knees travel forward, then return.', { ...BW, level: 3, stress: ['knee', 'standing'] }),
+  // Calves
+  ex('seated_calf_raise', 'Seated calf raise', 'calf', 'calves', ['machine'], 'With the pad on your knees, let your heels sink for a long stretch, then rise as high as you can.'),
+  ex('leg_press_calf', 'Leg press calf raise', 'calf', 'calves', ['machine'], 'Put the balls of your feet on the bottom of the platform with straight legs. Stretch, then push through your toes.'),
+  ex('smith_calf', 'Smith machine calf raise', 'calf', 'calves', ['machine'], 'Stand on a step with the bar on your upper back. Let your heels sink for a stretch, then rise.', { stress: ['standing'] }),
+  // Chest
+  ex('pause_bench', 'Pause bench press', 'hpush', 'chest', ['barbell', 'bench'], 'Lower the bar to your chest and hold it still for a second or two. Then press up.', { ...C, level: 3, also: ['triceps', 'shoulders'], stress: ['shoulder', 'wrist'] }),
+  ex('close_grip_bench', 'Close-grip bench press', 'hpush', 'triceps', ['barbell', 'bench'], 'Grip the bar about shoulder-width. Keep your elbows close, lower to your lower chest, then press up.', { ...C, level: 2, also: ['chest', 'shoulders'], stress: ['shoulder', 'wrist'] }),
+  ex('incline_bench', 'Incline barbell bench press', 'hpush', 'chest', ['barbell', 'bench'], 'Set the bench to a low incline. Lower the bar to your upper chest, then press up.', { ...C, level: 2, also: ['shoulders', 'triceps'], stress: ['shoulder', 'wrist'] }),
+  ex('floor_press', 'Barbell floor press', 'hpush', 'chest', ['barbell'], 'Lie on the floor. Lower until your upper arms touch, pause, then press up.', { ...C, level: 2, also: ['triceps'], stress: ['wrist', 'floor'] }),
+  ex('smith_incline', 'Smith machine incline press', 'hpush', 'chest', ['machine', 'bench'], 'Set a low incline bench under the bar. Lower to your upper chest, then press up.', { ...C, also: ['shoulders', 'triceps'], stress: ['shoulder'] }),
+  ex('incline_machine_press', 'Incline chest press machine', 'hpush', 'chest', ['machine'], 'Set the handles at your upper chest. Press up and forward, then return until you feel a stretch.', { ...C, also: ['shoulders', 'triceps'] }),
+  ex('deficit_pushup', 'Deficit push-up', 'hpush', 'chest', [], 'Put your hands on two sturdy blocks or handles so your chest can go lower. Lower slowly, then press up.', { ...C, ...BW, level: 3, also: ['triceps', 'shoulders'], stress: ['wrist', 'floor', 'shoulder'] }),
+  ex('incline_db_fly', 'Incline dumbbell fly', 'chestiso', 'chest', ['dumbbell', 'bench'], 'On a low incline with soft elbows, open your arms until you feel a stretch, then bring them together.', { stress: ['shoulder'] }),
+  // Shoulders
+  ex('push_press', 'Push press', 'vpush', 'shoulders', ['barbell'], 'Dip your knees a little, then drive the bar overhead with your legs and arms together.', { ...C, level: 3, also: ['triceps', 'quads'], stress: ['overhead', 'shoulder', 'standing', 'back'] }),
+  ex('seated_bb_press', 'Seated barbell shoulder press', 'vpush', 'shoulders', ['barbell', 'bench'], 'Sit against an upright bench. Press the bar from your collarbones to overhead, then lower with control.', { ...C, level: 2, also: ['triceps'], stress: ['overhead', 'shoulder'] }),
+  ex('arnold_press', 'Arnold press', 'vpush', 'shoulders', ['dumbbell'], 'Start with palms facing you at your chin. Turn your palms forward as you press up, then reverse it.', { ...C, level: 2, also: ['triceps'], stress: ['overhead', 'shoulder'] }),
+  ex('landmine_press', 'Landmine press', 'vpush', 'shoulders', ['barbell'], 'Wedge one end of a bar in a corner. Press the other end up and forward from your shoulder.', { ...C, perSide: true, level: 2, also: ['chest', 'triceps'], stress: ['standing'] }),
+  ex('machine_lateral', 'Machine lateral raise', 'side', 'shoulders', ['machine'], 'Push out through your elbows until they reach shoulder height, then lower slowly.'),
+  ex('leaning_cable_lateral', 'Leaning cable lateral raise', 'side', 'shoulders', ['cable'], 'Hold the machine and lean away from it. Raise the far arm to shoulder height, then lower slowly.', { perSide: true, level: 2, stress: ['standing'] }),
+  ex('cable_upright_row', 'Cable upright row', 'side', 'shoulders', ['cable'], 'Hold a wide grip on a low bar. Lead with your elbows to chest height, then lower. Stop if it pinches.', { ...C, level: 2, stress: ['shoulder', 'standing'] }),
+  ex('cable_rear_fly', 'Cable rear delt fly', 'rear', 'shoulders', ['cable'], 'Hold the left cable in your right hand and the right in your left. Open your arms wide, then return slowly.', { also: ['back'], stress: ['standing'] }),
+  // Vertical pull
+  ex('assisted_pullup', 'Assisted pull-up machine', 'vpull', 'back', ['machine'], 'Kneel on the pad. Pull your chest toward the bar, then lower all the way. Log the help you used in the notes.', { ...C, ...BW, also: ['biceps'], stress: ['overhead'] }),
+  ex('band_pullup', 'Band-assisted pull-up', 'vpull', 'back', ['pullupbar', 'band'], 'Loop a band over the bar and put a knee or foot in it. Pull your chest up, then lower all the way.', { ...C, ...BW, level: 2, also: ['biceps'], stress: ['overhead'] }),
+  ex('weighted_pullup', 'Weighted pull-up', 'vpull', 'back', ['pullupbar'], 'Add weight with a belt or a dumbbell between your feet. Pull your chest toward the bar, then lower all the way.', { ...C, level: 3, also: ['biceps'], stress: ['overhead', 'shoulder'] }),
+  ex('close_grip_pulldown', 'Close-grip lat pulldown', 'vpull', 'back', ['cable'], 'Use a close handle with palms facing each other. Pull to your upper chest, then let it rise for a full stretch.', { ...C, also: ['biceps'], stress: ['overhead'] }),
+  ex('underhand_pulldown', 'Underhand lat pulldown', 'vpull', 'back', ['cable'], 'Grip the bar with palms facing you. Pull your elbows down to your sides, then let it rise slowly.', { ...C, also: ['biceps'], stress: ['overhead'] }),
+  ex('straight_arm_pulldown', 'Straight-arm pulldown', 'vpull', 'back', ['cable'], 'Lean forward with nearly straight arms. Sweep the bar down to your thighs, then return for a stretch.', { stress: ['overhead', 'standing'] }),
+  ex('db_pullover', 'Dumbbell pullover', 'vpull', 'back', ['dumbbell', 'bench'], 'Lie on a bench holding one dumbbell over your chest. Lower it behind your head with soft elbows, then return.', { also: ['chest'], stress: ['overhead', 'shoulder'] }),
+  // Horizontal pull
+  ex('pendlay_row', 'Pendlay row', 'hpull', 'back', ['barbell'], 'Start each rep with the bar on the floor and your back flat. Pull it fast to your lower chest, then set it down.', { ...C, level: 3, also: ['biceps'], stress: ['back', 'standing'] }),
+  ex('tbar_row', 'T-bar row', 'hpull', 'back', ['machine'], 'Lean forward with a flat back, or rest your chest on the pad. Pull the handles to your ribs, then lower.', { ...C, level: 2, also: ['biceps'], stress: ['back', 'standing'] }),
+  ex('cs_machine_row', 'Chest-supported machine row', 'hpull', 'back', ['machine'], 'Keep your chest on the pad. Let your shoulders stretch forward, then pull your elbows back.', { ...C, also: ['biceps'] }),
+  ex('single_arm_cable_row', 'Single-arm cable row', 'hpull', 'back', ['cable'], 'Let your shoulder reach forward for a stretch. Pull your elbow to your hip, then return slowly.', { ...C, perSide: true, also: ['biceps'] }),
+  ex('inverted_row', 'Inverted row', 'hpull', 'back', ['barbell'], 'Hang under a bar set at waist height with your body straight. Pull your chest to the bar, then lower.', { ...C, ...BW, level: 2, also: ['biceps'] }),
+  ex('db_shrug', 'Dumbbell shrug', 'hpull', 'back', ['dumbbell'], 'Hold heavy dumbbells by your sides. Lift your shoulders toward your ears, pause, then lower for a stretch.', { stress: ['standing'] }),
+  // Biceps
+  ex('hammer_curl', 'Hammer curl', 'bicep', 'biceps', ['dumbbell'], 'Keep your thumbs up and elbows still. Curl up, then lower slowly.'),
+  ex('incline_curl', 'Incline dumbbell curl', 'bicep', 'biceps', ['dumbbell', 'bench'], 'Lie back on an incline bench with arms hanging. Curl up without moving your elbows, then lower to a full stretch.', { level: 2 }),
+  ex('ez_curl', 'EZ bar curl', 'bicep', 'biceps', ['barbell'], 'Hold the angled part of the bar. Curl up with still elbows, then lower slowly.', { stress: ['standing'] }),
+  ex('preacher_curl', 'Machine preacher curl', 'bicep', 'biceps', ['machine'], 'Keep the backs of your arms on the pad. Curl up, then lower almost all the way.'),
+  ex('rope_curl', 'Cable rope curl', 'bicep', 'biceps', ['cable'], 'Hold the rope with thumbs up. Curl up, then lower slowly.', { stress: ['standing'] }),
+  // Triceps
+  ex('rope_pushdown', 'Rope pushdown', 'tricep', 'triceps', ['cable'], 'Keep your elbows by your sides. Push down and pull the rope apart at the bottom, then return slowly.', { stress: ['standing'] }),
+  ex('rope_overhead_ext', 'Overhead rope extension', 'tricep', 'triceps', ['cable'], 'Face away from the cable with your hands behind your head. Straighten your arms, then bend for a full stretch.', { stress: ['overhead', 'shoulder', 'standing'] }),
+  ex('skullcrusher', 'EZ bar skullcrusher', 'tricep', 'triceps', ['barbell', 'bench'], 'Lie back with the bar over your forehead. Bend only your elbows to lower it, then straighten.', { level: 2, stress: ['wrist'] }),
+  ex('assisted_dip', 'Assisted dip machine', 'tricep', 'triceps', ['machine'], 'Kneel on the pad and stay upright. Lower until your elbows are well bent, then press up.', { ...C, ...BW, also: ['chest'], stress: ['shoulder'] }),
+  // Core
+  ex('side_plank', 'Side plank', 'core', 'core', [], 'Rest on one forearm with your body in one line. Keep your hips up and keep breathing.', { ...BW, timed: true, perSide: true, stress: ['floor', 'shoulder'] }),
+  ex('hanging_knee_raise', 'Hanging knee raise', 'core', 'core', ['pullupbar'], 'Hang from a bar. Curl your knees toward your chest without swinging, then lower slowly.', { ...BW, level: 2, stress: ['overhead'] }),
+  ex('hanging_leg_raise', 'Hanging leg raise', 'core', 'core', ['pullupbar'], 'Hang from a bar with straight legs. Raise them to hip height without swinging, then lower slowly.', { ...BW, level: 3, stress: ['overhead'] }),
+  ex('ab_wheel', 'Ab wheel rollout', 'core', 'core', [], 'Kneel and roll the wheel forward only as far as you can keep your back flat, then pull back.', { ...BW, level: 3, stress: ['floor', 'back', 'knee', 'shoulder'] }),
+  ex('farmer_carry', "Farmer's carry", 'core', 'core', ['dumbbell'], 'Hold a heavy dumbbell in each hand and walk tall with short, steady steps.', { timed: true, stress: ['standing'] }),
+  ex('suitcase_carry', 'Suitcase carry', 'core', 'core', ['dumbbell'], 'Hold one heavy dumbbell at your side. Walk tall without leaning, then switch hands.', { timed: true, perSide: true, stress: ['standing'] }),
+].map(e => ({ ...e, extra: true }))
+
+const APART = (e: Exercise) => e.pattern === 'balance' || e.pattern === 'mobility'
+/** Balance and mobility come last, because they are their own thing. */
+export const LIBRARY: Exercise[] = [...CORE.filter(e => !APART(e)), ...MORE, ...CORE.filter(APART)]
 
 export const BY_ID: Record<string, Exercise> = Object.fromEntries(LIBRARY.map(e => [e.id, e]))
 

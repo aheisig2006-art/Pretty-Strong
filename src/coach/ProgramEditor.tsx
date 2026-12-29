@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { newId, type FullWorkout } from '../api/client'
 import type { AthleteDetail, Program } from '../api/types'
-import type { AthleteInfo, Avoid, Equip, Pattern, Plan, Prescribed, ProgramDay } from '../training/types'
+import type { AthleteInfo, Avoid, Equip, Pattern, Plan, Prescribed, ProgramDay, Style } from '../training/types'
 import { titleCase } from '../training/title'
 import { BY_ID, EQUIPMENT, LIBRARY, MUSCLES, substitutes, usable } from '../training/library'
 import { estimateMinutes, generatePlan, healthEffects, makeExercise, restFor, schedule } from '../training/generate'
@@ -80,7 +80,15 @@ function Assign({ prog, a, self, today, onClose, onDone }: { prog: Program; a: A
 }
 
 const NOTHING_FITS = 'No exercises fit those limits. Remove one and try again.'
-const nameFor = (info: AthleteInfo) => (info.goals?.includes('strength') ? 'Strength Program' : 'Training Program')
+const STYLES: [Style, string, string, string][] = [
+  ['strength', 'Strength', 'Heavier weights and fewer reps on the big lifts', 'Strength Program'],
+  ['hypertrophy', 'Hypertrophy', 'Build muscle with more reps and more variety', 'Hypertrophy Program'],
+  ['general', 'General Fitness', 'Simple full-body training that follows their goals', 'Training Program'],
+]
+const nameFor = (style: Style) => STYLES.find(s => s[0] === style)![3]
+const styleFor = (info: AthleteInfo): Style => (info.goals?.some(g => g === 'strength') ? 'strength' : info.goals?.some(g => g === 'muscle' || g === 'physique') ? 'hypertrophy' : 'general')
+const StyleChoice = ({ value, onChange, self }: { value: Style; onChange: (s: Style) => void; self?: boolean }) => <fieldset role="radiogroup" className="stack"><legend>What kind of program?</legend>
+  {STYLES.map(([k, name, sub]) => <Pick key={k} one on={value === k} onClick={() => onChange(k)} title={name} sub={self ? sub.replace('their', 'your') : sub} />)}</fieldset>
 const blank = (weeks: number, weekday: number): Program => ({
   id: newId(), name: 'My Program', status: 'draft', startDate: null, createdAt: new Date().toISOString(),
   plan: { days: [{ id: newId(), title: 'Day 1', weekday, notes: '', exercises: [] }], weeks: Array.from({ length: weeks }, () => ({ label: 'Build', rir: 3, setChange: 0 })), autoProgress: true, summary: [] },
@@ -99,15 +107,17 @@ const Basics = ({ info, setInfo }: { info: AthleteInfo; setInfo: (i: AthleteInfo
 function CreateOwn({ a, onReady }: { a: AthleteDetail; onReady: (p: Plan, name: string) => void }) {
   const { say } = useApp()
   const [info, setInfo] = useState<AthleteInfo>({ ...a.info, daysPerWeek: a.info.daysPerWeek ?? 3, minutes: a.info.minutes ?? 45 })
+  const [style, setStyle] = useState(() => styleFor(a.info))
   const [changing, setChanging] = useState(false), [avoid, setAvoid] = useState<Avoid[]>([]), [fine, setFine] = useState(false), [cleared, setCleared] = useState(false)
   const has = (k: string) => !!a.health?.items.some(i => i.key === k)
   const doctor = has('pots') || has('dizziness') || has('heart_rate') || has('anemia'), body = healthEffects(a.health).joints || has('other') || !!a.health?.notes
   const ready = (!doctor || cleared) && (!body || fine || avoid.length > 0)
   const make = () => {
-    const plan = generatePlan({ info, health: a.health, avoid, self: true })
-    if (plan.days.some(d => !d.exercises.length)) say(NOTHING_FITS); else onReady(plan, nameFor(info))
+    const plan = generatePlan({ info, health: a.health, avoid, self: true, style })
+    if (plan.days.some(d => !d.exercises.length)) say(NOTHING_FITS); else onReady(plan, nameFor(style))
   }
   return <Page title="Make My Program" back={['today', 'Today']}>
+    <div className="card"><StyleChoice self value={style} onChange={setStyle} /></div>
     <div className="card stack"><p>{plural(info.daysPerWeek!, 'day')} a week, {info.minutes} minutes each, {info.equipment?.length ? `using ${info.equipment.length > 5 ? 'a full gym' : info.equipment.map(e => EQUIPMENT[e].toLowerCase()).join(', ')}` : 'with no equipment'}.</p>
       {changing ? <Basics info={info} setInfo={setInfo} /> : <button className="btn" onClick={() => setChanging(true)}>Change</button>}</div>
     <div className="card stack"><h2>Does Anything Bother You?</h2>
@@ -158,22 +168,24 @@ function Upload({ a, self, onReady }: { a: AthleteDetail; self: boolean; onReady
 function Create({ a, onReady }: { a: AthleteDetail; onReady: (p: Plan, name: string) => void }) {
   const { say } = useApp()
   const first = a.info.experience
+  const [style, setStyle] = useState(() => styleFor(a.info))
   const [info, setInfo] = useState<AthleteInfo>({ ...a.info, daysPerWeek: a.info.daysPerWeek ?? 3, minutes: a.info.minutes ?? 45 })
   const [avoid, setAvoid] = useState<Avoid[]>([]), [weeks, setWeeks] = useState<number | null>(first === 'intermediate' || first === 'advanced' ? 5 : 6)
   const make = () => {
-    const plan = generatePlan({ info, health: a.health, avoid, weeks: weeks ?? 6 })
-    if (plan.days.some(d => !d.exercises.length)) say(NOTHING_FITS); else onReady(plan, nameFor(info))
+    const plan = generatePlan({ info, health: a.health, avoid, weeks: weeks ?? 6, style })
+    if (plan.days.some(d => !d.exercises.length)) say(NOTHING_FITS); else onReady(plan, nameFor(style))
   }
   return <Page title={`New Program for ${a.name}`} back={[`athlete-${a.id}`, a.name]}>
     {!a.onboarded && <p className="note warn">They have not finished their setup questions, so check these settings with them.</p>}
     {!a.shareHealth && <p className="note">{a.name} has not shared health information with you. Ask about injuries or conditions before you assign anything.</p>}
+    <div className="card"><StyleChoice value={style} onChange={setStyle} /></div>
     <div className="card stack wide">
       <Basics info={info} setInfo={setInfo} />
       <Chips many label="Exercises to avoid (optional)" options={AVOID} value={avoid} onChange={setAvoid} />
       <Stepper label="Weeks" min={1} max={12} value={weeks} onChange={setWeeks} />
     </div>
     <button className="btn main big full" onClick={make}>Suggest a program</button>
-    <button className="btn full" onClick={() => onReady(blank(weeks ?? 4, 1).plan, 'New Program')}>Build it myself</button>
+    <button className="btn full" onClick={() => onReady(blank(weeks ?? 4, 1).plan, 'New Program')}>Custom: Build It Myself</button>
     <button className="btn full" onClick={() => go(`program-${a.id}-upload`)}>Upload a program</button>
   </Page>
 }
@@ -230,14 +242,17 @@ function ExerciseList({ self, list, equip, known, extraRest, onChange }: { self:
   </Section>
 }
 
-const GROUPS: [string, Pattern[]][] = [['Legs', ['squat', 'lunge', 'hinge', 'hamcurl', 'glute', 'quadiso', 'calf']], ['Push', ['hpush', 'chestiso', 'vpush', 'side', 'tricep']], ['Pull', ['vpull', 'hpull', 'rear', 'bicep']], ['Core', ['core']], ['Balance and mobility', ['balance', 'mobility']]]
+const GROUPS: [string, Pattern[]][] = [['Quads', ['squat', 'lunge', 'quadiso']], ['Glutes', ['glute']], ['Hamstrings', ['hinge', 'hamcurl']], ['Calves', ['calf']], ['Chest', ['hpush', 'chestiso']], ['Back', ['vpull', 'hpull']], ['Shoulders', ['vpush', 'side', 'rear']], ['Arms', ['bicep', 'tricep']], ['Core', ['core']], ['Balance', ['balance']], ['Mobility', ['mobility']]]
+/** Balance and mobility stay out of the main list. They show in their own groups, or in a search. */
+const apart = (p: Pattern) => p === 'balance' || p === 'mobility'
+const inGroup = (e: (typeof LIBRARY)[number], g: string) => GROUPS.find(x => x[0] === g)![1].includes(e.pattern) || (g === 'Glutes' && e.muscles[0] === 'glutes') || (g === 'Arms' && e.muscles[0] === 'triceps')
 function Library({ self, equip, known, like, onPick, onClose }: { self: boolean; equip: Equip[]; known: boolean; like?: string; onPick: (e: (typeof LIBRARY)[number]) => void; onClose: () => void }) {
   const [q, setQ] = useState(''), [group, setGroup] = useState(''), [all, setAll] = useState(false)
   const source = like && !q && !group ? substitutes(like, equip) : LIBRARY
-  const list = source.filter(e => (all || !known || usable(e, equip)) && (!group || GROUPS.find(g => g[0] === group)![1].includes(e.pattern)) && (!q || (e.name + ' ' + e.muscles.map(m => MUSCLES[m]).join(' ')).toLowerCase().includes(q.toLowerCase())))
+  const list = source.filter(e => (all || !known || usable(e, equip)) && (group ? inGroup(e, group) : q || like || !apart(e.pattern)) && (!q || (e.name + ' ' + e.muscles.map(m => MUSCLES[m]).join(' ')).toLowerCase().includes(q.toLowerCase())))
   const [custom, setCustom] = useState(false)
   if (custom) return <Custom name={q} onClose={onClose} onPick={onPick} />
-  return <Sheet title={like ? `Replace ${BY_ID[like]?.name ?? 'exercise'}` : 'Add an exercise'} onClose={onClose}>
+  return <Sheet title={like ? `Replace ${BY_ID[like]?.name ?? 'exercise'}` : 'Add an Exercise'} onClose={onClose}>
     <Field label="Search"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Name or muscle" /></Field>
     <div className="chips">{GROUPS.map(([g]) => <button key={g} className="chip" aria-pressed={group === g} onClick={() => setGroup(group === g ? '' : g)}>{g}</button>)}</div>
     {known && <Pick on={all} onClick={() => setAll(!all)} title={`Include equipment ${self ? 'I' : 'they'} do not have`} />}

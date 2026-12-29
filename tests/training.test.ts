@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { AthleteInfo, Equip, SetLog } from '../src/training/types'
 import { BY_ID, LIBRARY } from '../src/training/library'
+import { READY } from '../src/training/ready'
 import { estimateMinutes, forWeek, generatePlan, makeExercise, schedule } from '../src/training/generate'
-import { bigThree, findRecords, nextTarget, previousSets, weekVolume, weightFor } from '../src/training/strength'
+import { bigThree, findRecords, nextTarget, previousSets, setsPerMuscle, weekVolume, weightFor } from '../src/training/strength'
 import { cycleDay, cycleLength, nextPeriod, sharedCycle, type Cycle } from '../src/training/cycle'
 import { coachSummary } from '../src/training/summary'
 import { titleCase } from '../src/training/title'
@@ -20,11 +21,11 @@ describe('names', () => {
 })
 
 describe('program generator', () => {
-  it('never needs equipment the athlete lacks, for every setup', () => {
+  it.each(['general', 'strength', 'hypertrophy'] as const)('never needs equipment the athlete lacks, for every setup: %s', style => {
     for (const equipment of [[], ['band'], ['dumbbell'], ['dumbbell', 'bench'], gym] as Equip[][])
       for (const experience of ['none', 'some', 'beginner', 'intermediate', 'advanced'] as const)
         for (const daysPerWeek of [1, 2, 3, 4, 5]) for (const minutes of [20, 30, 45, 60, 90]) {
-          const p = plan({ equipment, experience, daysPerWeek, minutes })
+          const p = plan({ equipment, experience, daysPerWeek, minutes }, { style })
           expect(p.days).toHaveLength(daysPerWeek)
           for (const d of p.days) {
             expect(d.exercises.length).toBeGreaterThanOrEqual(2)
@@ -33,6 +34,15 @@ describe('program generator', () => {
             for (const e of d.exercises) expect(BY_ID[e.exId].needs.every(n => equipment.includes(n))).toBe(true)
           }
         }
+  })
+  it('trains every muscle inside RP Strength\'s weekly ranges in the 4-day hypertrophy program, with no mobility mixed in', () => {
+    const p = READY.find(r => r.id === 'hypertrophy4')!.plan(), sets = setsPerMuscle(all(p))
+    const range = { chest: [4, 16], quads: [4, 14], hamstrings: [2, 8], glutes: [6, 24], shoulders: [6, 24], triceps: [4, 16], calves: [4, 16], biceps: [8, 20] }
+    for (const [m, [lo, hi]] of Object.entries(range)) { expect([m, sets[m] >= lo && sets[m] <= hi]).toEqual([m, true]) }
+    for (const e of all(p)) { expect(e.repLo).toBeGreaterThanOrEqual(5); expect(e.repHi).toBeLessThanOrEqual(30); expect(e.muscles[0]).not.toBe('mobility') }
+  })
+  it('avoids what was asked in a hypertrophy program too', () => {
+    for (const avoid of ['knee', 'back', 'shoulder', 'overhead', 'standing'] as const) for (const e of all(plan({ experience: 'intermediate', equipment: gym, daysPerWeek: 4 }, { style: 'hypertrophy', avoid: [avoid] }))) expect(BY_ID[e.exId].stress).not.toContain(avoid)
   })
   it('keeps beginners on simple exercises with a small amount of work', () => {
     for (const e of all(plan({ experience: 'none', equipment: gym }))) { expect(BY_ID[e.exId].level).toBe(1); expect(e.sets).toBe(2) }

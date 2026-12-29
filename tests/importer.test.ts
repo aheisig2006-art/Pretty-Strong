@@ -18,8 +18,9 @@ describe('reading a program someone typed or pasted', () => {
   })
   it('knows every exercise in the app by its own name, and does not guess at near misses', () => {
     for (const e of LIBRARY) expect([e.name, findExercise(e.name)?.id]).toEqual([e.name, e.id])
-    for (const n of ['Incline barbell bench press', 'Bulgarian split squat', 'Close-grip bench press', 'Sumo deadlift']) expect(findExercise(n)).toBeUndefined()
-    expect(one('Bulgarian split squat 3x8 each side')).toMatchObject({ name: 'Bulgarian Split Squat', muscles: ['quads'], perSide: true, exId: 'custom_bulgarian_split_squat' })
+    for (const n of ['Decline bench press', 'Banded good morning', 'Snatch-grip deadlift', 'Zercher squat']) expect(findExercise(n)).toBeUndefined()
+    expect(one('Zercher split squat 3x8 each side')).toMatchObject({ name: 'Zercher Split Squat', muscles: ['quads'], perSide: true, exId: 'custom_zercher_split_squat' })
+    expect(['Incline bench', 'RDL', 'Skull crushers', 'Hip thrust', 'Squat'].map(n => findExercise(n)?.id)).toEqual(['incline_bench', 'bb_rdl', 'skullcrusher', 'hip_thrust', 'back_squat'])
   })
   it('sorts lines into days, keeps named weekdays, and says what it was unsure of', () => {
     const { plan } = parseProgram('My Summer Plan\n\nThursday - Upper\nBench 3x8\nFace pulls\n\nMon: Legs\nLeg press 3x10\nRemember to breathe out on the way up.\n\nDay 3\nPlank 3x20 sec')

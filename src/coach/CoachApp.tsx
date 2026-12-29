@@ -5,6 +5,7 @@ import { Confirm, Field, Page, Section, Sheet, Wait, day, go, plural, useAction,
 import { ColorChoice, Install, Notifications } from '../ui/Options'
 import { AthletePage } from './AthletePage'
 import { CopyProgram, EditWeights } from './CopyProgram'
+import { READY } from '../training/ready'
 import { ProgramEditor, WorkoutEditor } from './ProgramEditor'
 
 export function CoachApp({ route }: { route: string }) {
@@ -81,6 +82,7 @@ function Programs() {
   if (!data) return <Wait error={error} />
   const any = data.some(a => a.programs.length)
   return <Page title="Programs">
+    <Section title="Ready-Made Programs"><div className="list">{READY.map(r => <button key={r.id} onClick={() => go(`copy-ready-${r.id}`)}><span className="grow"><span className="strong">{r.name}</span><br /><span className="soft">{r.about}</span></span><span className="chev">›</span></button>)}</div></Section>
     {!any && <p className="card">Programs you build will be listed here. Open an athlete to create the first one.</p>}
     {data.filter(a => a.programs.length).map(a => <Section key={a.id} title={a.name} asIs><div className="list">{a.programs.map(p => <div key={p.id} style={{ flexWrap: 'wrap' }}>
       <span className="most"><span className="strong">{p.name}</span><br /><span className="soft">{plural(p.plan.days.length, 'day')} a week, {plural(p.plan.weeks.length, 'week')}</span></span>

@@ -24,6 +24,8 @@ export interface Exercise {
   bodyweight?: boolean
   stress: Avoid[]
   how: string
+  /** On the fuller list a coach picks from. The general program maker leaves these alone. */
+  extra?: boolean
 }
 
 export interface Prescribed {
@@ -71,6 +73,9 @@ export interface Plan {
   autoProgress: boolean
   summary: string[]
 }
+
+/** The kinds of program someone can start from. */
+export type Style = 'general' | 'strength' | 'hypertrophy'
 
 export type Experience = 'none' | 'some' | 'beginner' | 'intermediate' | 'advanced'
 export type Goal =

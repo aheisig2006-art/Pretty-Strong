@@ -11,6 +11,25 @@
 | Balance work from age 65 | [WHO](https://www.who.int/health-topics/ageing/physical-activity) guidance on balance and strength activity for older adults |
 | Seated or reclined exercises and care overhead with POTS or dizziness; doctor's clearance first | [Dysautonomia International](https://dysautonomiainternational.org/page.php?ID=43) |
 
+## The hypertrophy program
+
+From RP Strength's public muscle guides by Dr. Mike Israetel, for intermediate lifters. The numbers are weekly sets, from the fewest that grow a muscle up to the top of the range that suits most people.
+
+| Muscle | Weekly sets | Source |
+| --- | --- | --- |
+| Glutes | 6 to 24 | [Glutes](https://rpstrength.com/expert-advice/glute-training-tips-hypertrophy) |
+| Quads | 4 to 14 | [Quads](https://rpstrength.com/blogs/articles/quad-hypertrophy-training-tips) |
+| Hamstrings | 2 to 8 | [Hamstrings](https://rpstrength.com/blogs/articles/hamstring-hypertrophy-training-tips) |
+| Chest | 4 to 16 | [Chest](https://rpstrength.com/blogs/articles/chest-hypertrophy-training-tips) |
+| Side shoulders | 6 to 24 | [Side delts](https://rpstrength.com/blogs/articles/side-delt-hypertrophy-training-tips) |
+| Biceps | 8 to 20 | [Biceps](https://rpstrength.com/blogs/articles/bicep-hypertrophy-training-tips) |
+| Triceps | 4 to 16 | [Triceps](https://rpstrength.com/blogs/articles/triceps-hypertrophy-training-tips) |
+| Calves | 4 to 16 | [Calves](https://rpstrength.com/blogs/articles/calves-hypertrophy-training-tips) |
+
+- The same guides use sets of 5 to 30 reps, with about half at 10 to 20, and put hip hinges at 5 to 10. The [back guide](https://rpstrength.com/blogs/articles/back-hypertrophy-training-tips) gives 2 to 4 sessions a week; its weekly set numbers are in a picture and were not used.
+- RP counts direct sets differently from this app, which counts a helper muscle as half a set, so the comparison is approximate. The shoulder total here covers the whole shoulder.
+- Our own choices: the days, the exercises, the extra glute work, few sets above 20 reps, and never planning 0 reps in reserve (RP goes to 0 or 1 in the last week).
+
 ## This app's own choices, not published recommendations
 
 - One extra minute of rest for POTS, dizziness, heart-rate sensitivity or anemia
