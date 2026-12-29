@@ -119,3 +119,9 @@ details summary { min-height: 44px; display: flex; align-items: center; font-wei
 /* The file button is its label, so the real input is out of sight but still reachable by keyboard. */
 .hide { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Weights for several people at once: the exercise, then a box for each person. Wraps, so nothing scrolls sideways. */
+.list > .weights { display: grid; gap: 10px; }
+.cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.cells label { display: grid; gap: 4px; min-width: 0; } .cells label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cells input { width: 100%; min-width: 0; }

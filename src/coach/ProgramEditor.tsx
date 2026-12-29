@@ -24,12 +24,7 @@ export function ProgramEditor({ athleteId, programId }: { athleteId: string; pro
   useEffect(() => {
     if (!a || prog || programId === 'new' || programId === 'upload') return
     if (programId === 'own') { setProg(blank(4, new Date(today + 'T12:00:00').getDay())); return }
-    if (!programId.startsWith('copy-')) { setProg(a.programs.find(p => p.id === programId)); return }
-    const [, from, owner] = programId.split('-')
-    void run(async () => {
-      const src = (await api.athlete(owner))?.programs.find(p => p.id === from)
-      if (src) { setProg({ ...src, id: newId(), status: 'draft', startDate: null, createdAt: new Date().toISOString(), plan: { ...src.plan, summary: ['Copied from another program. Check the weights: they were set for someone else.'] } }); setDirty(true) }
-    })
+    setProg(a.programs.find(p => p.id === programId))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a, programId])
   useEffect(() => { if (!dirty) return; const f = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f) }, [dirty])

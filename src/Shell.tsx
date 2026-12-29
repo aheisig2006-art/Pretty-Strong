@@ -16,7 +16,7 @@ import { CoachApp } from './coach/CoachApp'
 
 const ATHLETE_TABS = [['today', 'Today'], ['training', 'Training'], ['progress', 'Progress'], ['recovery', 'Recovery'], ['profile', 'Profile']]
 const COACH_TABS = [['athletes', 'Athletes'], ['programs', 'Programs'], ['settings', 'Settings']]
-const COACH_SCREENS = ['athletes', 'athlete', 'programs', 'program', 'settings', 'edit']
+const COACH_SCREENS = ['athletes', 'athlete', 'programs', 'program', 'settings', 'edit', 'copy', 'weights']
 
 const SIDE = 'pretty-strong-side'
 /** A coach who also trains comes back to whichever side they used last. */
@@ -49,7 +49,9 @@ export function Shell({ store, suggestedName, signOut }: { store: Store; suggest
   const canCoach = me.isCoach || me.isOwner
   const screen = route.split('-')[0]
   // Notices belong to both sides, so a coach stays on the coach side while reading them.
-  const coaching = canCoach && (COACH_SCREENS.includes(screen) || (!route && lastSide() !== 'train') || screen === 'join' || (screen === 'notices' && lastSide() !== 'train'))
+  // A coach who looked at their own training but never set it up still starts on the coach side.
+  const trains = lastSide() === 'train' && me.onboarded
+  const coaching = canCoach && (COACH_SCREENS.includes(screen) || (!route && !trains) || screen === 'join' || (screen === 'notices' && !trains))
   const leave = async () => { try { await turnOffPush(api).catch(() => {}); await signOut() } catch (e) { say(message(e)) } }
   const state = { api, me, reloadMe, say, signOut: leave, today }
 
@@ -67,7 +69,7 @@ function Screens({ route, screen, coaching, canCoach, online, pending, toast, su
       {settled && <Bell unread={unread} />}</div></header>
   if (!settled) return <>{header}<Onboarding suggestedName={suggestedName} />{toast && <div className="toast" role="status">{toast}</div>}</>
   const tabs = coaching ? COACH_TABS : ATHLETE_TABS
-  const current = { athlete: 'athletes', edit: 'athletes', program: 'programs', workout: 'today', view: 'training', plan: 'training', change: 'training', join: tabs[0][0], '': tabs[0][0] }[screen] ?? screen
+  const current = { athlete: 'athletes', edit: 'athletes', program: 'programs', copy: 'programs', weights: 'athletes', workout: 'today', view: 'training', plan: 'training', change: 'training', join: tabs[0][0], '': tabs[0][0] }[screen] ?? screen
   const full = screen === 'workout'
   return (
     <>

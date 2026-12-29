@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { cleanCode } from '../api/client'
-import type { Asking, CoachRow, Program } from '../api/types'
+import type { Asking, CoachRow } from '../api/types'
 import { Confirm, Field, Page, Section, Sheet, Wait, day, go, plural, useAction, useApp, useLoad, useWhileWaiting } from '../ui/kit'
 import { ColorChoice, Install, Notifications } from '../ui/Options'
 import { AthletePage } from './AthletePage'
+import { CopyProgram, EditWeights } from './CopyProgram'
 import { ProgramEditor, WorkoutEditor } from './ProgramEditor'
 
 export function CoachApp({ route }: { route: string }) {
   const [screen, a, ...rest] = route.split('-')
   if (screen === 'athlete') return <AthletePage key={a} id={a} />
+  if (screen === 'copy') return <CopyProgram key={route} athleteId={a} programId={rest.join('-')} />
+  if (screen === 'weights') return <EditWeights key={route} athleteId={a} programId={rest.join('-')} />
   if (screen === 'program') return <ProgramEditor key={route} athleteId={a} programId={rest.join('-')} />
   if (screen === 'edit') return <WorkoutEditor key={route} athleteId={a} workoutId={rest.join('-')} />
   if (screen === 'programs') return <Programs />
@@ -75,7 +78,6 @@ function Programs() {
     const list = await api.athletes(today)
     return Promise.all(list.map(async a => ({ ...a, programs: (await api.athlete(a.id))?.programs ?? [] })))
   }, [api, today])
-  const [copying, setCopying] = useState<Program>()
   if (!data) return <Wait error={error} />
   const any = data.some(a => a.programs.length)
   return <Page title="Programs">
@@ -83,9 +85,7 @@ function Programs() {
     {data.filter(a => a.programs.length).map(a => <Section key={a.id} title={a.name} asIs><div className="list">{a.programs.map(p => <div key={p.id} style={{ flexWrap: 'wrap' }}>
       <span className="most"><span className="strong">{p.name}</span><br /><span className="soft">{plural(p.plan.days.length, 'day')} a week, {plural(p.plan.weeks.length, 'week')}</span></span>
       <span className={'tag' + (p.status === 'active' ? ' good' : '')}>{{ active: 'Active', draft: 'Draft', archived: 'Past' }[p.status]}</span>
-      <span className="row"><button className="btn small" onClick={() => go(`program-${a.id}-${p.id}`)}>Open</button><button className="btn small" onClick={() => setCopying(p)}>Copy to…</button></span></div>)}</div></Section>)}
-    {copying && <Sheet title={`Use “${copying.name}” for`} onClose={() => setCopying(undefined)}><p className="soft">You get a separate copy to adjust. The original does not change.</p>
-      <div className="list">{data.map(a => <button key={a.id} onClick={() => go(`program-${a.id}-copy-${copying.id}-${data.find(x => x.programs.includes(copying))!.id}`)}><span className="grow strong">{a.name}</span><span className="chev">›</span></button>)}</div></Sheet>}
+      <span className="row"><button className="btn small" onClick={() => go(`program-${a.id}-${p.id}`)}>Open</button><button className="btn small" onClick={() => go(`copy-${a.id}-${p.id}`)}>Copy to Others</button></span></div>)}</div></Section>)}
   </Page>
 }
 

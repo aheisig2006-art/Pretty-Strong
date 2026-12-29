@@ -25,6 +25,20 @@ export function previousSets(logs: SetLog[], exId: string, beforeWorkout?: strin
   return mine.filter(l => l.workoutId === last).sort((a, b) => a.setNo - b.setNo)
 }
 
+/**
+ * True when the coach has set a different weight since she last did this exercise,
+ * or it is the first time in a new program. Then the coach's weight fills in, not last time's.
+ */
+export function newWeight(p: Prescribed, past: { prescription: Prescribed[]; logs: Record<string, SetLog> }[]): boolean {
+  if (p.bodyweight || !p.weight) return false
+  let last: { at: string; weight: number | null } | undefined
+  for (const w of past) for (const l of Object.values(w.logs)) {
+    if (l.key !== p.key || l.exId !== p.exId || !counts(l) || (last && last.at >= l.at)) continue
+    last = { at: l.at, weight: w.prescription.find(x => x.key === p.key)?.weight ?? null }
+  }
+  return !last || last.weight !== p.weight
+}
+
 export interface Target { weight: number | null; reps: number | null; seconds: number | null; why: string }
 
 const lowerBody = (p: Prescribed) => ['squat', 'hinge', 'glute'].includes(BY_ID[p.exId]?.pattern ?? '')
@@ -34,10 +48,11 @@ const lowerBody = (p: Prescribed) => ['squat', 'hinge', 'glute'].includes(BY_ID[
  * small increases and every set reached the top of the range with the planned
  * effort to spare.
  */
-export function nextTarget(p: Prescribed, prev: SetLog[], autoProgress: boolean): Target[] {
+export function nextTarget(p: Prescribed, prev: SetLog[], autoProgress: boolean, coachSet = false): Target[] {
   const blank: Target = { weight: p.bodyweight ? null : p.weight, reps: p.seconds ? null : p.repLo, seconds: p.seconds ?? null, why: '' }
   const fill = (f: (i: number) => Target) => Array.from({ length: p.sets }, (_, i) => f(i))
   if (!prev.length) return fill(() => ({ ...blank, why: p.weight || p.bodyweight ? '' : 'Start light. Pick a weight you could clearly lift a few more times.' }))
+  if (coachSet) return fill(() => ({ ...blank, why: 'New weight in your plan' }))
   const at = (i: number) => prev[Math.min(i, prev.length - 1)]
   const same = (i: number): Target => ({ weight: p.bodyweight ? null : (at(i).weight ?? p.weight), reps: p.seconds ? null : (at(i).reps ?? p.repLo), seconds: p.seconds ? (at(i).seconds ?? p.seconds) : null, why: 'Same as last time' })
   if (!autoProgress || p.seconds) return fill(same)

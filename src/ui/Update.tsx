@@ -15,7 +15,7 @@ async function newer() {
 }
 
 /** Screens where reloading could lose something not saved yet. */
-const BUSY = ['workout', 'edit', 'program', 'plan', 'change']
+const BUSY = ['workout', 'edit', 'program', 'plan', 'change', 'copy', 'weights']
 
 /** Checks when the app opens and each time someone comes back to it. */
 export function UpdatePopup({ screen }: { screen: string }) {

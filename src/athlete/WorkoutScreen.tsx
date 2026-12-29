@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FullWorkout } from '../api/client'
 import type { Prescribed, SetLog } from '../training/types'
 import { applyChange, lighter } from '../training/readiness'
-import { findRecords, nextTarget, previousSets, round5, type Pr } from '../training/strength'
+import { findRecords, newWeight, nextTarget, previousSets, round5, type Pr } from '../training/strength'
 import { Icon, Page, Pick, RIR_HELP, Sheet, Stepper, clock, go, planText, plural, rest as restText, result, useApp } from '../ui/kit'
 import { PhaseLine } from './Cycle'
 import { useRestTimer } from '../ui/timer'
@@ -30,7 +30,8 @@ export function WorkoutScreen({ workout: w, all }: { workout: FullWorkout; all: 
 
   const p = plan[at]
   const prev = useMemo(() => previousSets(past, p.exId), [past, p.exId])
-  const targets = useMemo(() => nextTarget(p, prev, w.autoProgress).map(t => ({ ...t, weight: t.weight === null ? null : lighter(t.weight, change) })), [p, prev, w.autoProgress, change])
+  const fresh = useMemo(() => newWeight(w.prescription[at], all.filter(x => x.id !== w.id)), [w, at, all])
+  const targets = useMemo(() => nextTarget(p, prev, w.autoProgress, fresh).map(t => ({ ...t, weight: t.weight === null ? null : lighter(t.weight, change) })), [p, prev, w.autoProgress, fresh, change])
   const n = setsFor(p)
   const logged = (kind: 'work' | 'warmup', i: number): SetLog | undefined => w.logs[id(p.key, kind, i)]
   const earlier = (i: number) => { for (let k = i - 1; k > 0; k--) { const l = logged('work', k); if (l?.status === 'done') return l } }
